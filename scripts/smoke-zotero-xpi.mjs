@@ -794,8 +794,34 @@ function startup() {
             }
             await snapWindow(win, 'readme-chat');
           });
+          if (chatModel) await step('readme-evidence', async () => {
+            const ring = fdoc.querySelector('.nd-msg--assistant .nd-audit-ring');
+            if (!ring) throw new Error('README: no evidence ring under the answer');
+            ring.closest('button').click();
+            await waitUntil(() => fdoc.getElementById('nd-audit-modal') && fdoc.querySelectorAll('#nd-audit-modal .nd-audit-text').length > 0, 'evidence check', 60000);
+            await delay(800); await snapWindow(win, 'readme-evidence');
+            fdoc.getElementById('nd-audit-modal').querySelector('.nd-modal-close, [data-close], button')?.click();
+            await delay(300); fdoc.getElementById('nd-audit-modal')?.remove();
+          });
           await step('readme-listen', async () => {
+            if (chatModel) {
+              // The profile downloads no voice: show Listen with Kokoro installed, built from the
+              // catalogue the plugin ships, exactly as LocalTTS.catalog() reports a ready model.
+              const scope = {};
+              Services.scriptloader.loadSubScriptWithOptions('chrome://nodus/content/runtime/tts-shared.js', { target: scope, ignoreCache: true });
+              const SH = scope.NodusTtsShared;
+              const model = SH.models.find((m) => m.engine === 'kokoro');
+              const voices = SH.kokoro.voices.map((v) => ({ id: SH.kokoro.voiceId(v.id), name: v.name || v.id, language: v.language, engines: ['kokoro'], gender: v.gender || '', origin: 'kokoro' }));
+              const catalog = { available: true, reason: '', local: true,
+                models: [{ id: model.id, label: model.label, engine: 'kokoro', languages: [...model.languages], cloning: false, description: model.description || '' }],
+                voices, languages: model.languages.map((code) => ({ code, label: code })),
+                // The article is in English: an English voice, as the picker offers for it.
+                defaults: { modelId: model.id, language: 'auto', voices: { kokoro: (voices.find((v) => /^en/i.test(v.language)) || voices[0]).id } } };
+              store.importModule('local-tts.sys.mjs').LocalTTS.catalog = async () => catalog;
+              await frame.loadVoiceCatalog(true);
+            }
             frame.switchTab('listen'); await delay(800);
+            if (chatModel) { await frame.renderListenTab(); await delay(600); }
             // No voice is installed in this profile: show the player as it looks with one.
             fdoc.getElementById('nd-lp-blocked').hidden = true; fdoc.getElementById('nd-lp-main').hidden = false;
             await delay(400); await snapWindow(win, 'readme-listen');
@@ -812,15 +838,47 @@ function startup() {
             fdoc.querySelector('#nd-dict-manager .nd-btn-primary').click(); await delay(300);
           });
           await step('readme-notes', async () => { frame.switchTab('notes'); await waitUntil(() => fdoc.querySelectorAll('.nd-note').length >= 4, 'reading notes'); await delay(800); await snapWindow(win, 'readme-notes'); });
-          await step('readme-readings', async () => { frame.switchTab('reading'); await delay(1200); await snapWindow(win, 'readme-readings'); });
-          await step('readme-outline', async () => { frame.switchTab('outline'); await delay(2500); await snapWindow(win, 'readme-outline'); });
+          await step('readme-readings', async () => {
+            if (chatModel) {
+              const RM = store.importModule('reading-manager.sys.mjs').ReadingManager;
+              const items = collection.getChildItems().filter((i) => i.isRegularItem() && i.id !== article.id);
+              await RM.setStatus(items.slice(0, 2), 'read');
+              await RM.setStatus(items.slice(2, 3), 'paused');
+              await RM.setStatus(items.slice(3), 'pending');
+              await RM.setStatus([article], 'reading');
+              const scope = RM.scope(win.ZoteroPane);
+              await RM.replaceQueue(scope, [article, ...items.slice(3), ...items.slice(2, 3)].map((i) => i.libraryID + ':' + i.key));
+            }
+            frame.switchTab('reading'); await delay(1200);
+            if (chatModel) { fdoc.querySelectorAll('.nd-reading-help').forEach((n) => { n.hidden = true; }); await delay(300); }
+            await snapWindow(win, 'readme-readings');
+          });
+          await step('readme-outline', async () => {
+            frame.switchTab('outline'); await delay(2500);
+            if (chatModel) {
+              fdoc.querySelector('#nd-panel-outline .nd-seg-btn[data-v="thematic"]')?.click(); await delay(300);
+              fdoc.getElementById('nd-ol-generate').click();
+              await waitUntil(() => fdoc.querySelectorAll('#nd-panel-outline .nd-ol-row').length >= 3 || (fdoc.getElementById('nd-ol-accept') && !fdoc.getElementById('nd-ol-accept').closest('[hidden]')), 'outline', 240000);
+              const accept = fdoc.getElementById('nd-ol-accept');
+              if (accept && !accept.closest('[hidden]')) { accept.click(); await waitUntil(() => fdoc.querySelectorAll('#nd-panel-outline .nd-ol-row').length >= 3, 'outline rows', 30000); }
+              await delay(6000); // until the "generated and saved" toast is gone
+            }
+            await snapWindow(win, 'readme-outline');
+          });
           await step('readme-notepad', async () => {
             const note = new Zotero.Item('note'); note.parentID = article.id;
-            note.setNote('<div data-schema-version="9"><h1>Lights as infrastructure</h1><p>The article reads lighthouse keepers as <strong>nodes in an information network</strong>, not as a marginal trade.</p><ul><li>Compare Abernathy (2015) on state power.</li><li>Follow the engineering thread: Duvall (2007a, 2007b).</li></ul></div>');
+            note.setNote('<div data-schema-version="9"><h1>Lights as infrastructure</h1><p>The article reads lighthouse keepers as <strong>nodes in an information network</strong>, not as a marginal trade.</p><blockquote><p>Later work placed them at the centre of maritime information networks.</p></blockquote><h2>Threads to follow</h2><ul><li>Compare Abernathy (2015) on state power.</li><li>Follow the engineering thread: Duvall (2007a, 2007b).</li><li>Check the sample behind Moreno (2012).</li></ul><h2>For the chapter</h2><p>Keepers as <em>informants</em>: who read their logbooks, and how fast did the news travel?</p></div>');
             await note.saveTx();
             frame.switchTab('notepad');
             await waitUntil(() => { const f = fdoc.querySelector('#nd-notepad-root iframe'); return f && f.contentDocument && f.contentDocument.querySelector('.zs-card'); }, 'notepad cards');
-            await delay(1200); await snapWindow(win, 'readme-notepad');
+            await delay(1200);
+            if (chatModel) {
+              const np = fdoc.querySelector('#nd-notepad-root iframe').contentDocument;
+              np.querySelector('.zs-card').click();
+              await waitUntil(() => np.querySelector('.zs-card') == null || np.querySelector('[contenteditable="true"], .ProseMirror, textarea'), 'notepad editor', 30000);
+              await delay(2000);
+            }
+            await snapWindow(win, 'readme-notepad');
           });
           await step('readme-citations', async () => {
             frame.switchTab('chat');
