@@ -61,7 +61,7 @@
         previous.length ? "These questions were already asked: do not repeat them, rephrase them or ask the same thing again:\n" + previous.map((q, i) => (i + 1) + ". " + q).join("\n") : "",
         'Return ONLY JSON: {"questions":[{"question":"","options":["","","",""],"answer":0,"explanation":"","quote":""}]}',
       ].filter(Boolean).join("\n"),
-      user: (header ? header + "\n\n" : "") + "Document text:\n" + String(source || "").slice(0, SOURCE_LIMIT),
+      user: (header ? header + "\n\n" : "") + "Document text:\n" + String(source || "").slice(0, opts.sourceLimit > 0 ? opts.sourceLimit : SOURCE_LIMIT),
     };
   }
 

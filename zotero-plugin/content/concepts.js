@@ -306,7 +306,7 @@
         "Never invent a quote: if no passage supports it, set found to false.",
         langLine(opts.lang), UNTRUSTED,
       ].join("\n"),
-      user: [opts.title ? "Title: " + opts.title : "", opts.authors ? "Authors: " + opts.authors : "", opts.year ? "Year: " + opts.year : "", "Text:\n\"\"\"\n" + String(text || "").slice(0, SOURCE_LIMIT) + "\n\"\"\""].filter(Boolean).join("\n"),
+      user: [opts.title ? "Title: " + opts.title : "", opts.authors ? "Authors: " + opts.authors : "", opts.year ? "Year: " + opts.year : "", "Text:\n\"\"\"\n" + String(text || "").slice(0, opts.sourceLimit > 0 ? opts.sourceLimit : SOURCE_LIMIT) + "\n\"\"\""].filter(Boolean).join("\n"),
     };
   }
   function normalizeExtract(raw) {

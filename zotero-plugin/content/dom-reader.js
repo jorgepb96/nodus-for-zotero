@@ -587,22 +587,47 @@
   }
   const normalizedQuote = (quote) => Array.from(String(quote || ""), foldChar).join("");
   // The DOM range of `quote` in the view's text (whole book for EPUB), or null.
+  // The start of the passage, else a piece from its middle (its edges may be cut).
+  function probeRange(root, index, target) {
+    const probes = [[0, Math.min(90, target.length)], [Math.floor(target.length / 3), Math.min(70, target.length - Math.floor(target.length / 3))]];
+    for (const [from, len] of probes) {
+      if (len < 12) continue;
+      const at = index.norm.indexOf(target.slice(from, from + len));
+      if (at < 0) continue;
+      const range = indexedRange(root, index.map, Math.max(0, at - from), target.length);
+      if (range) return range;
+    }
+    return null;
+  }
   function findPassage(roots, quote) {
     const target = normalizedQuote(quote);
     if (target.length < 8) return null;
-    // The start of the passage, else a piece from its middle (its edges may be cut).
-    const probes = [[0, Math.min(90, target.length)], [Math.floor(target.length / 3), Math.min(70, target.length - Math.floor(target.length / 3))]];
     for (const root of roots) {
-      const { norm, map } = passageIndex(root);
-      for (const [from, len] of probes) {
-        if (len < 12) continue;
-        const at = norm.indexOf(target.slice(from, from + len));
-        if (at < 0) continue;
-        const range = indexedRange(root, map, Math.max(0, at - from), target.length);
-        if (range) return range;
-      }
+      const range = probeRange(root, passageIndex(root), target);
+      if (range) return range;
     }
     return null;
+  }
+  // Several passages at once: each section's text is indexed once for all of them,
+  // and the work yields now and then so the reader stays responsive.
+  async function findPassages(roots, quotes, signal) {
+    const targets = Array.from(quotes || [], normalizedQuote);
+    const out = targets.map(() => null);
+    let left = targets.filter((target) => target.length >= 8).length;
+    for (const [i, root] of Array.from(roots || []).entries()) {
+      if (!left) break;
+      if (i % 4 === 3) await new Promise((resolve) => setTimeout(resolve, 0));
+      if (signal && signal.aborted) break;
+      if (!root) continue;
+      let index = null;
+      for (const [q, target] of targets.entries()) {
+        if (out[q] || target.length < 8) continue;
+        index = index || passageIndex(root);
+        const range = probeRange(root, index, target);
+        if (range) { out[q] = range; left--; }
+      }
+    }
+    return out;
   }
   // Persistent EPUB highlights require a complete match within the chosen epigraph.
   async function highlightEpubPassages(reader, view, passages, colors, bounds, signal) {
@@ -677,7 +702,7 @@
   window.NodusDomReader = {
     setAccent,
     // pure (tested)
-    buildDomPlan, rootParagraphs, inlineNotes, findPassage, speakerSpot,
+    buildDomPlan, rootParagraphs, inlineNotes, findPassage, findPassages, speakerSpot,
     // reader
     domView, firstVisibleParagraph, highlight, reveal, drawParagraphButtons, watchLayout, clear, mark, showRange, highlightEpubPassages,
   };
