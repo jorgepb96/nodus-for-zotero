@@ -4629,10 +4629,10 @@ test('tabs: Settings → General orders and hides the tabs; Providers and Settin
   const prefs = new Map();
   const Zotero = { Prefs: { get: (key) => prefs.get(key), set: (key, value) => prefs.set(key, value) } };
   const { NodusStore: store } = loadModule('store.js', { ChromeUtils: { importESModule: () => ({ Zotero }) } });
-  assert.deepEqual([...store.getTabLayout().order], ['chat', 'listen', 'reading', 'notes', 'notepad', 'outline', 'posters', 'concepts', 'quiz', 'podcast'], 'default order');
+  assert.deepEqual([...store.getTabLayout().order], ['chat', 'listen', 'reading', 'notes', 'notepad', 'outline', 'posters', 'concepts', 'quiz', 'podcast', 'ocr'], 'default order');
   assert.deepEqual([...store.getTabLayout().hidden], []);
   store.setTabLayout({ order: ['quiz', 'settings', 'chat', 'bogus', 'chat'], hidden: ['listen', 'providers', 'settings'] });
-  assert.deepEqual([...store.getTabLayout().order], ['quiz', 'chat', 'listen', 'reading', 'notes', 'notepad', 'outline', 'posters', 'concepts', 'podcast'], 'unknown and fixed ids dropped, missing tabs appended');
+  assert.deepEqual([...store.getTabLayout().order], ['quiz', 'chat', 'listen', 'reading', 'notes', 'notepad', 'outline', 'posters', 'concepts', 'podcast', 'ocr'], 'unknown and fixed ids dropped, missing tabs appended');
   assert.deepEqual([...store.getTabLayout().hidden], ['listen'], 'Providers and Settings can never be hidden');
   assert.deepEqual([...store.FIXED_TABS], ['providers', 'settings']);
   // How many tools the header shows: four by default, two at least, every tool at most.

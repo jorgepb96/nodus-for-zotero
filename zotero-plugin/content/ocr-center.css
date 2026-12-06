@@ -1,0 +1,124 @@
+/* SPDX-FileCopyrightText: 2026 Jorge Pérez Burgueño and Nodus contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ *
+ * Nodus for Zotero — OCR Center window. Loaded after translation-center.css (the shared
+ * shell, cards, buttons, pills, dropdowns, modals and the light/dark palette); only what the
+ * OCR Center adds lives here. */
+
+/* ── the OCR tab: library | table | options ───────────────────────────── */
+.tc-panel.oc-panel-ocr { max-width: none; padding: 14px 16px 18px; height: 100%; }
+.oc-layout { display: grid; grid-template-columns: 230px minmax(0, 1fr) 330px; gap: 14px; height: 100%; min-height: 0; }
+.oc-col { min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.oc-col > .tc-card { min-height: 0; }
+.oc-tree-card { display: flex; flex-direction: column; flex: 1 1 auto; padding: 10px 6px 10px 10px; }
+.oc-tree-card h2 { font-size: 13px; padding: 0 4px 6px; }
+.oc-tree { flex: 1 1 auto; overflow: auto; min-height: 0; padding-right: 4px; }
+.oc-node {
+  appearance: none; display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; border: 0; background: none; text-align: left;
+  padding: 5px 6px; border-radius: 7px; cursor: pointer; color: var(--nd-fg);
+}
+.oc-node:hover { background: var(--nd-card); }
+.oc-node[aria-current="true"] { background: var(--nd-accent-soft); color: var(--nd-accent-text); font-weight: 620; }
+.oc-node .oc-twisty { width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; color: var(--nd-muted); flex: 0 0 auto; }
+.oc-node .oc-twisty svg { transition: transform 0.15s; }
+.oc-node .oc-twisty--closed svg { transform: rotate(-90deg); }
+.oc-node .tc-ico { color: var(--nd-muted); }
+.oc-node[aria-current="true"] .tc-ico { color: var(--nd-accent-text); }
+.oc-tree-foot { padding: 8px 4px 0; border-top: 1px solid var(--nd-border-soft); margin-top: 6px; }
+
+.oc-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.oc-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.oc-tools .tc-search { flex: 1 1 220px; }
+.oc-tools .tc-select, .oc-tools .tc-dd { width: 190px; }
+.oc-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--nd-muted); }
+.oc-bar .tc-grow { flex: 1 1 auto; }
+.oc-table-wrap { flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid var(--nd-border); border-radius: 12px; background: var(--nd-raised); }
+.oc-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; table-layout: fixed; }
+.oc-table th {
+  position: sticky; top: 0; z-index: 1; background: var(--nd-card); text-align: left; font-weight: 620; font-size: 11.5px; color: var(--nd-muted);
+  padding: 8px 8px; border-bottom: 1px solid var(--nd-border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.oc-table td { padding: 7px 8px; border-bottom: 1px solid var(--nd-border-soft); vertical-align: middle; min-width: 0; overflow: hidden; }
+.oc-table tr:last-child td { border-bottom: 0; }
+.oc-table tbody tr { cursor: default; }
+.oc-table tbody tr:hover td { background: var(--nd-card); }
+.oc-table tbody tr[aria-selected="true"] td { background: var(--nd-accent-soft); }
+.oc-table input[type="checkbox"] { accent-color: var(--nd-accent); width: 15px; height: 15px; margin: 0; cursor: pointer; }
+.oc-table .oc-c-check { width: 34px; }
+.oc-table .oc-c-pages, .oc-table .oc-c-size, .oc-table .oc-c-pending { width: 76px; text-align: right; font-variant-numeric: tabular-nums; }
+.oc-table th.oc-c-pages, .oc-table th.oc-c-size, .oc-table th.oc-c-pending { text-align: right; }
+.oc-table .oc-c-layer { width: 140px; }
+.oc-table .oc-c-status { width: 110px; }
+.oc-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oc-file { color: var(--nd-muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.oc-more { display: flex; justify-content: center; padding: 10px; }
+.oc-analysis { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+.oc-analysis .tc-progress { flex: 1 1 auto; }
+
+/* text-layer pills */
+.oc-layer { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; }
+.oc-layer .tc-pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oc-st-scanned { background: var(--nd-accent-soft); color: var(--nd-accent-text); border-color: transparent; }
+.oc-st-partial, .oc-st-suspect { background: var(--nd-warn-soft); color: var(--nd-warn); border-color: transparent; }
+.oc-st-text, .oc-st-ocr { background: var(--nd-ok-soft); color: var(--nd-ok); border-color: transparent; }
+.oc-st-inaccessible, .oc-st-missing { background: var(--nd-bad-soft); color: var(--nd-bad); border-color: transparent; }
+.oc-approx { opacity: 0.8; font-style: italic; }
+
+/* options column */
+.oc-options { overflow: auto; display: grid; gap: 14px; align-content: start; padding-bottom: 4px; }
+.oc-options .tc-card { display: grid; gap: 12px; }
+.oc-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.oc-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: var(--nd-accent-soft); color: var(--nd-accent-text);
+}
+.oc-chip button { appearance: none; border: 0; background: none; color: inherit; cursor: pointer; padding: 1px; border-radius: 50%; display: inline-flex; }
+.oc-chip button:hover { background: rgba(var(--nd-accent-rgb), 0.18); }
+.oc-chips .tc-dd, .oc-chips .tc-select { width: auto; min-width: 150px; flex: 1 1 150px; }
+.oc-segmented { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.oc-segmented button { padding: 5px 4px; font-size: 12px; }
+details.oc-advanced > summary { cursor: pointer; font-weight: 620; font-size: 12.5px; list-style: none; display: flex; align-items: center; gap: 6px; }
+details.oc-advanced > summary::-webkit-details-marker { display: none; }
+details.oc-advanced > summary .tc-ico { transition: transform 0.15s; transform: rotate(-90deg); }
+details.oc-advanced[open] > summary .tc-ico { transform: none; }
+details.oc-advanced > .tc-section { margin-top: 10px; }
+.oc-numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.oc-numbers label { display: grid; gap: 4px; font-size: 12px; color: var(--nd-muted); }
+.oc-start { display: grid; gap: 8px; }
+.oc-estimate { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.oc-estimate b { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.oc-privacy { display: flex; gap: 8px; font-size: 11.5px; color: var(--nd-muted); align-items: flex-start; }
+.oc-privacy svg { margin-top: 1px; }
+
+/* queue */
+.oc-job-flags { display: flex; gap: 6px; flex-wrap: wrap; }
+.oc-notices { font-size: 12px; display: grid; gap: 3px; color: var(--nd-muted); }
+.tc-icon-btn[aria-pressed="true"] { color: var(--nd-accent-text); background: var(--nd-accent-soft); }
+
+/* documents */
+.oc-doc-meta dd { white-space: nowrap; }
+.oc-badges { position: absolute; left: 8px; right: 8px; top: 8px; display: flex; gap: 5px; flex-wrap: wrap; justify-content: space-between; pointer-events: none; }
+.tc-thumb .oc-badges .tc-pill { position: static; }
+
+/* settings */
+.oc-lang-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.oc-lang-add { display: grid; grid-template-columns: minmax(0, 1fr) 110px auto; gap: 8px; align-items: end; }
+.oc-rapid-sizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.oc-rapid-size { border: 1px solid var(--nd-border); border-radius: 10px; padding: 9px 10px; display: grid; gap: 6px; background: var(--nd-raised); }
+.oc-rapid-size b { font-weight: 640; }
+.oc-rapid-size span { font-size: 11.5px; color: var(--nd-muted); }
+.oc-install-progress { display: grid; gap: 6px; }
+.oc-rates { display: grid; gap: 3px; font-size: 12px; }
+
+@media (max-width: 1080px) {
+  .oc-layout { grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: minmax(320px, 1fr) auto; height: auto; }
+  .tc-panel.oc-panel-ocr { height: auto; }
+  .oc-options { grid-column: 1 / -1; overflow: visible; }
+  .oc-table .oc-c-size { display: none; }
+}
+@media (max-width: 720px) {
+  .oc-layout { grid-template-columns: minmax(0, 1fr); }
+  .oc-tree-card { max-height: 220px; }
+  .oc-table .oc-c-pending { display: none; }
+  .oc-rapid-sizes, .oc-lang-add { grid-template-columns: minmax(0, 1fr); }
+}

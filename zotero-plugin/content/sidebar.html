@@ -36,6 +36,7 @@
       <button id="nd-tab-concepts" class="nd-tab" role="tab" aria-selected="false" aria-controls="nd-panel-concepts" tabindex="-1" data-tab="concepts" data-i18n-title="tab.concepts" title="Concepts"><span class="nd-tab-ico" data-ico="library" aria-hidden="true"></span><span class="nd-tab-label" data-i18n="tab.concepts">Concepts</span></button>
       <button id="nd-tab-quiz" class="nd-tab" role="tab" aria-selected="false" aria-controls="nd-panel-quiz" tabindex="-1" data-tab="quiz" data-i18n-title="tab.quiz" title="Study"><span class="nd-tab-ico" data-ico="exam" aria-hidden="true"></span><span class="nd-tab-label" data-i18n="tab.quiz">Study</span></button>
       <button id="nd-tab-podcast" class="nd-tab" role="tab" aria-selected="false" aria-controls="nd-panel-podcast" tabindex="-1" data-tab="podcast" data-i18n-title="tab.podcast" title="Podcasts"><span class="nd-tab-ico" data-ico="waveform" aria-hidden="true"></span><span class="nd-tab-label" data-i18n="tab.podcast">Podcasts</span></button>
+      <button id="nd-tab-ocr" class="nd-tab" role="tab" aria-selected="false" aria-controls="nd-panel-ocr" tabindex="-1" data-tab="ocr" data-i18n-title="tab.ocrTip" title="Text recognition (OCR)"><span class="nd-tab-ico" data-ico="scan-text" aria-hidden="true"></span><span class="nd-tab-label" data-i18n="tab.ocr">OCR</span><span id="nd-ocr-count" class="nd-tab-badge" hidden></span></button>
       <!-- The fifth slot: everything that does not fit in the header, or that the
            user hid in Settings. It cannot be hidden. Its menu opens downwards. -->
       <button id="nd-more" class="nd-more" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="nd-more-menu" data-i18n-title="tabs.moreTip" title="More sections" hidden><span class="nd-tab-ico" data-ico="more" aria-hidden="true"></span><span class="nd-tab-label" data-i18n="tabs.more">More</span></button>
@@ -525,6 +526,18 @@
 
     <!-- EXAM: questions on the document open in the reader, and the saved ones -->
     <!-- CONCEPTS: the personal dictionary. Everything inside is drawn by sidebar.js (renderConcepts). -->
+    <!-- OCR: the text layer of the open PDF and the OCR Center's options, queue and progress
+         (ocr-sidebar.js). No title: the shared document card comes first. -->
+    <section id="nd-panel-ocr" class="nd-panel nd-posters-panel nd-ocr-panel" role="tabpanel" aria-labelledby="nd-tab-ocr" aria-hidden="true" data-panel="ocr" hidden>
+      <div class="nd-doc-card" id="nd-ocr-doc">
+        <div class="nd-item-head">
+          <span class="nd-doc-ico"></span>
+          <div id="nd-ocr-doc-title" class="nd-item-title"></div>
+        </div>
+      </div>
+      <div id="nd-ocr-root"></div>
+    </section>
+
     <section id="nd-panel-concepts" class="nd-panel nd-posters-panel nd-concepts-panel" role="tabpanel" aria-labelledby="nd-tab-concepts" aria-hidden="true" data-panel="concepts" hidden>
       <div id="nd-cn-root" class="nd-cn-root"></div>
     </section>
@@ -1021,6 +1034,7 @@
   <script src="chrome://nodus/content/concepts.js"></script>
   <script src="chrome://nodus/content/paper-reader.js"></script>
   <script src="chrome://nodus/content/dom-reader.js"></script>
+  <script src="chrome://nodus/content/ocr-sidebar.js"></script>
   <script src="chrome://nodus/content/sidebar.js"></script>
 </body>
 </html>

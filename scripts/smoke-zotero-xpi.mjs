@@ -70,6 +70,15 @@ const citationFixtures = path.join(repoRoot, 'scripts/fixtures/zotero-citations'
 // author-year citations fixture) with highlights, Smart Citations and every main
 // view. Writes PNGs to --shots-dir (docs/screenshots when regenerating the README).
 const readmeShots = process.argv.includes('--readme-shots');
+// --ocr-smoke --ocr-docs <dir>: OCR Center on copies of real PDFs (scanned.pdf, long.pdf,
+// partial.pdf, text.pdf in <dir>): the real engine install (network), the window in both
+// languages and themes, the sidebar section, attach + Zotero indexing + reader search, cancel,
+// replace with an annotation and restore, a damaged file and a job resumed after a restart.
+const ocrSmoke = process.argv.includes('--ocr-smoke');
+const ocrDocsDir = ocrSmoke ? path.resolve(argValue('--ocr-docs') || '') : '';
+if (ocrSmoke && !['scanned.pdf', 'long.pdf', 'partial.pdf', 'text.pdf'].every((f) => existsSync(path.join(ocrDocsDir, f)))) {
+  throw new Error('--ocr-smoke needs --ocr-docs <dir> with scanned.pdf, long.pdf, partial.pdf and text.pdf (copies, never library originals)');
+}
 // --chat-model <provider:model>, with --readme-shots: a local model (LM Studio or Ollama on
 // this computer) pinned for the captures, so the Chat shows a real answer with citations and the
 // Translation Center a chosen model, instead of the first-run prompts of a profile without one.
@@ -135,7 +144,7 @@ cpSync(xpiPath, installedXpi);
 // A minimal authored PDF exercises the actual Zotero reader/text extractor.
 const automaticPdfPath = path.join(profileDir, 'synthetic-automatic.pdf');
 const shotsDir = path.resolve(argValue('--shots-dir') || path.join(profileDir, 'shots'));
-if (layoutSmoke || canvasSmoke || backupSmoke || notepadSmoke || citationsSmoke || readmeShots) mkdirSync(shotsDir, { recursive: true });
+if (layoutSmoke || canvasSmoke || backupSmoke || notepadSmoke || citationsSmoke || readmeShots || ocrSmoke) mkdirSync(shotsDir, { recursive: true });
 // The update build: the same XPI at a higher version whose store.js announces itself.
 const updateVersion = manifest.version.split('.').slice(0, -1).concat('999').join('.');
 const updateXpiPath = path.join(profileDir, 'nodus-update.xpi');
@@ -586,7 +595,7 @@ function startup() {
           // The reader has its own Research Canvas button.
           await Zotero.Reader.open(attachment.id);
           await waitUntil(() => Zotero.Reader._readers.some(r => r.itemID === attachment.id && r._iframeWindow && r._iframeWindow.document.getElementById('nodus-canvas-btn')), 'reader toolbar button', 30000);
-          cw.close();
+          await closeCenter(cw);
           await IOUtils.writeUTF8(shots + '/canvas.json', JSON.stringify(report, null, 2));
           Zotero.debug('[Nodus smoke] canvas passed ' + JSON.stringify(report));
         }
@@ -941,6 +950,215 @@ function startup() {
           C.setPref('enabled', false);
           Zotero.debug('[Nodus smoke] readme shots written ' + JSON.stringify({ done, failed }));
         }
+        if (phase === 'save-credentials' && ${ocrSmoke}) {
+          // OCR Center on copies of real PDFs (--ocr-docs: scanned.pdf, long.pdf, partial.pdf,
+          // text.pdf). The engine is really installed from its pinned, hashed sources.
+          const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+          const waitUntil = async (fn, label, ms = 120000) => { const deadline = Date.now() + ms; while (!(await fn())) { if (Date.now() > deadline) throw new Error('OCR timeout: ' + label); await delay(200); } };
+          const shots = ${JSON.stringify(shotsDir)};
+          const docsDir = ${JSON.stringify(ocrDocsDir)};
+          const snapWin = async (target, name) => {
+            const w = Math.ceil(target.innerWidth), h = Math.ceil(target.innerHeight);
+            const canvas = target.document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');
+            canvas.width = w; canvas.height = h;
+            canvas.getContext('2d').drawWindow(target, 0, 0, w, h, 'rgb(255,255,255)');
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+            await IOUtils.write(shots + '/' + name + '.png', new Uint8Array(await blob.arrayBuffer()));
+          };
+          const sameBytes = async (a, b) => { const x = await IOUtils.read(a), y = await IOUtils.read(b); if (x.length !== y.length) return false; for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false; return true; };
+          const report = { zotero: Zotero.version, os: Services.appinfo.OS, steps: {} };
+          const OS = store.importModule('ocr-service.sys.mjs').OcrService;
+          report.hardware = OS.hardware(); report.budget = OS.budget('tesseract-fast');
+          const jobOf = (id) => OS.jobs().find(j => j.id === id);
+          const readerOf = (att) => Zotero.Reader._readers.find(r => r.itemID === att.id);
+          const finished = (id) => ['done', 'failed', 'cancelled'].includes((jobOf(id) || {}).status);
+          // 1. A fresh profile: supported, nothing installed.
+          let st = await OS.engine();
+          expect(st.supported && !st.installed, 'OCR engine must start uninstalled: ' + JSON.stringify({ supported: st.supported, installed: st.installed }));
+          // 2. The real install.
+          OS.setSettings({ languages: ['spa', 'eng'] });
+          let t0 = Date.now();
+          await OS.install('base', { languages: ['spa', 'eng'] });
+          report.steps.installSeconds = Math.round((Date.now() - t0) / 1000);
+          st = await OS.engine();
+          expect(st.installed && st.engines.includes('tesseract-fast'), 'Tesseract Fast installed: ' + st.engines.join(','));
+          expect(['osd', 'spa', 'eng'].every(c => st.languages.fast.includes(c)), 'Languages installed: ' + st.languages.fast.join(','));
+          report.steps.versions = st.versions;
+          report.steps.storage = await OS.storage();
+          // 3. Install errors read as sentences; a cancelled download leaves nothing half-written.
+          let err = null;
+          try { await OS.install('language', { variant: 'fast', code: 'zz9' }); } catch (e) { err = e; }
+          expect(err && err.message === 'OCR_LANGUAGE_UNKNOWN', 'Unknown language refused: ' + (err && err.message));
+          const errText = OS.errorText(err);
+          expect(errText && !/^err\\./.test(errText) && !/OCR_/.test(errText), 'Readable install error: ' + errText);
+          err = null;
+          const pendingInstall = OS.install('language', { variant: 'best', code: 'spa' }).catch(e => { err = e; });
+          await delay(50); OS.cancelInstall(); await pendingInstall;
+          st = await OS.engine();
+          const bestDir = PathUtils.join(OS.paths().engine, 'tessdata', 'best');
+          const leftovers = (await IOUtils.exists(bestDir)) ? (await IOUtils.getChildren(bestDir)).filter(p => p.endsWith('.part')) : [];
+          report.steps.cancelInstall = { error: err && err.message, installedAnyway: st.languages.best.includes('spa'), partFiles: leftovers.length };
+          expect(((err && err.message === 'OCR_CANCELLED') || st.languages.best.includes('spa')) && !leftovers.length, 'Cancelled install: ' + JSON.stringify(report.steps.cancelInstall));
+          // 4. The documents, in this disposable library.
+          const parent = new Zotero.Item('book'); parent.setField('title', 'OCR smoke'); parent.setField('language', 'es'); await parent.saveTx();
+          const add = (file) => Zotero.Attachments.importFromFile({ file, parentItemID: parent.id });
+          const scanned = await add(docsDir + '/scanned.pdf'), long = await add(docsDir + '/long.pdf'), partial = await add(docsDir + '/partial.pdf'), text = await add(docsDir + '/text.pdf');
+          const bytes = await IOUtils.read(docsDir + '/scanned.pdf');
+          const damagedPath = PathUtils.join(PathUtils.tempDir, 'nodus-ocr-smoke-damaged.pdf');
+          await IOUtils.write(damagedPath, bytes.slice(0, Math.floor(bytes.length * 0.4)));
+          const damaged = await add(damagedPath);
+          const spec = (att, extra) => ({ libraryID: att.libraryID, attachmentKey: att.key, itemKey: parent.key, title: 'OCR smoke', engine: 'tesseract-fast', languages: ['spa'], scope: 'missing', destination: 'attach', openResult: false, createNote: false, ...extra });
+          // 5. Detection.
+          t0 = Date.now();
+          const sums = await OS.analyze([scanned.id, long.id, partial.id, text.id, damaged.id], { force: true });
+          report.steps.analysisSeconds = (Date.now() - t0) / 1000;
+          report.steps.detection = Object.fromEntries([['scanned', scanned], ['long', long], ['partial', partial], ['text', text], ['damaged', damaged]].map(([k, a]) => { const s = sums.get(a.id); return [k, s ? { state: s.state, pages: s.pages, needs: (s.needs || []).length } : null]; }));
+          expect(report.steps.detection.scanned.state === 'scanned' && report.steps.detection.long.state === 'scanned' && report.steps.detection.text.state === 'text', 'Detection: ' + JSON.stringify(report.steps.detection));
+          // 6. The window: tabs and table, English and Spanish, light and dark.
+          const openCenter = async () => {
+            OS.openCenter({ itemIDs: [scanned.id, long.id, partial.id, text.id, damaged.id], tab: 'ocr' });
+            let w = null;
+            await waitUntil(() => (w = Services.wm.getMostRecentWindow('nodus:ocr-center')) && !w.closed && w.document.readyState === 'complete' && w.document.querySelectorAll('#tc-tabs [role=tab]').length === 4, 'OCR Center window', 30000);
+            w.resizeTo(1360, 860);
+            await waitUntil(() => w.document.querySelectorAll('.oc-table tbody tr').length >= 5, 'OCR Center rows', 30000);
+            await delay(1500);
+            return w;
+          };
+          const closeCenter = async (w) => { w.close(); await waitUntil(() => w.closed && !Services.wm.getMostRecentWindow('nodus:ocr-center'), 'OCR Center closed', 15000); };
+          const tabs = (w) => [...w.document.querySelectorAll('#tc-tabs [role=tab]')].map(b => b.textContent.trim());
+          const showTab = async (w, i) => { w.document.querySelectorAll('#tc-tabs [role=tab]')[i].click(); await delay(900); };
+          let cw = await openCenter();
+          report.steps.window = { tabsEn: tabs(cw), rows: cw.document.querySelectorAll('.oc-table tbody tr').length };
+          await snapWin(cw, 'ocr-center-ocr-en');
+          for (const [i, name] of [[1, 'queue'], [2, 'documents'], [3, 'settings']]) { await showTab(cw, i); await snapWin(cw, 'ocr-center-' + name + '-en'); }
+          const bg = (w) => w.getComputedStyle(w.document.body).backgroundColor;
+          report.steps.window.lightBackground = bg(cw);
+          Services.prefs.setIntPref('ui.systemUsesDarkTheme', 1);
+          await delay(1200);
+          report.steps.window.darkBackground = bg(cw);
+          await showTab(cw, 0); await snapWin(cw, 'ocr-center-ocr-dark');
+          Services.prefs.clearUserPref('ui.systemUsesDarkTheme');
+          expect(report.steps.window.lightBackground !== report.steps.window.darkBackground, 'The window follows the dark theme');
+          await closeCenter(cw);
+          Zotero.Prefs.set('nodus.lang', 'es');
+          cw = await openCenter();
+          report.steps.window.tabsEs = tabs(cw);
+          await snapWin(cw, 'ocr-center-ocr-es');
+          await closeCenter(cw);
+          Zotero.Prefs.set('nodus.lang', 'en');
+          expect(report.steps.window.tabsEs.includes('Cola') && report.steps.window.tabsEn.includes('Queue'), 'Window tabs in both languages: ' + JSON.stringify([report.steps.window.tabsEn, report.steps.window.tabsEs]));
+          // 7. The sidebar section, and the offer under another tool.
+          const frame = win.document.getElementById('nodus-sidebar-frame').contentWindow;
+          win.document.getElementById('nodus-sidebar').hidden = false;
+          win.document.getElementById('nodus-splitter').hidden = false;
+          // The section works on the document open in the reader, like the other document tools.
+          // In a fresh profile its tab waits under More (the header shows four tools).
+          await Zotero.Reader.open(scanned.id);
+          await waitUntil(() => Zotero.Reader._readers.some(r => r.itemID === scanned.id && r._iframeWindow), 'scanned PDF in the reader', 60000);
+          await delay(1500);
+          report.steps.sidebarTabUnderMore = frame.document.getElementById('nd-tab-ocr').hidden;
+          frame.document.getElementById('nd-tab-ocr').click();
+          await waitUntil(() => frame.document.querySelector('#nd-ocr-root .nd-oc-start'), 'OCR sidebar section', 30000).catch((e) => {
+            const d = frame.document, panel = d.getElementById('nd-panel-ocr'), tab = d.getElementById('nd-tab-ocr');
+            throw new Error(e.message + ' ' + JSON.stringify({ ocrSidebar: !!frame.NodusOcrSidebar, tabHidden: tab && tab.hidden, tabSelected: tab && tab.getAttribute('aria-selected'), panelClass: panel && panel.className, panelHidden: panel && panel.hidden, root: (d.getElementById('nd-ocr-root') || {}).innerHTML?.slice(0, 300), doc: (d.getElementById('nd-ocr-doc-title') || {}).textContent, active: (d.querySelector('.nd-panel--active') || {}).id }));
+          });
+          await delay(800);
+          await snapWin(win, 'ocr-sidebar');
+          report.steps.sidebar = { text: frame.document.getElementById('nd-ocr-root').textContent.length > 0 };
+          frame.document.getElementById('nd-tab-listen').click();
+          report.steps.sidebar.offerUnderListen = await waitUntil(() => frame.document.querySelector('#nd-panel-listen .nd-oc-offer'), 'offer', 15000).then(() => true, () => false);
+          await snapWin(win, 'ocr-offer-listen');
+          frame.document.getElementById('nd-tab-ocr').click();
+          // 8. Attach: a new "[OCR]" PDF beside the original, indexed by Zotero.
+          const originalPath = await scanned.getFilePathAsync();
+          let lag = 0, last = Date.now();
+          const lagTimer = setInterval(() => { const now = Date.now(); lag = Math.max(lag, now - last - 50); last = now; }, 50);
+          let [id] = await OS.enqueue([spec(scanned)]);
+          await waitUntil(() => finished(id), 'attach job', 600000);
+          clearInterval(lagTimer);
+          let job = jobOf(id);
+          expect(job.status === 'done', 'Attach job: ' + job.status + ' ' + JSON.stringify(job.error));
+          report.steps.attach = { seconds: job.seconds, pages: job.ocrPages, workers: job.workers, notices: job.result.notices, verify: job.result.verify, maxMainThreadLagMs: lag };
+          const result = await Zotero.Items.getAsync(job.result.attachmentID);
+          expect(result && result.parentID === parent.id && /\\[OCR\\]/.test(result.getField('title')), 'Result attached beside the original');
+          expect(await sameBytes(originalPath, docsDir + '/scanned.pdf'), 'Original unchanged after attach');
+          await waitUntil(async () => (await Zotero.FullText.getIndexedState(result)) === Zotero.FullText.INDEX_STATE_INDEXED, 'result indexed', 90000);
+          // A word of the recognised text, from Zotero's own cache of what it indexed.
+          const cached = await IOUtils.readUTF8(Zotero.FullText.getItemCacheFile(result).path);
+          const words = [...new Set(cached.match(/[a-záéíóúñü]{8,}/giu) || [])];
+          expect(words.length > 0, 'Indexed text of the result');
+          const word = words[Math.floor(words.length / 2)];
+          const search = new Zotero.Search(); search.libraryID = result.libraryID; search.addCondition('fulltextContent', 'contains', word);
+          const hits = await search.search();
+          report.steps.index = { indexedChars: cached.length, state: await Zotero.FullText.getIndexedState(result), searchFound: hits.includes(result.id) || hits.includes(parent.id) };
+          expect(report.steps.index.searchFound, 'Zotero full-text search finds the recognised text');
+          // The reader: same pages, a text layer pdf.js can select and copy, and its find bar.
+          await Zotero.Reader.open(result.id);
+          const appOf = (r) => { try { const w = r._internalReader._primaryView._iframeWindow; return (w.wrappedJSObject || w).PDFViewerApplication; } catch (e) { return null; } };
+          await waitUntil(() => appOf(readerOf(result))?.pdfDocument, 'result in the reader', 60000);
+          const app = appOf(readerOf(result));
+          const raw = (o) => (o && o.wrappedJSObject) || o;
+          const firstPage = raw(await raw(app.pdfDocument).getPage(1));
+          const content = raw(await firstPage.getTextContent());
+          const textItems = raw(content.items);
+          report.steps.reader = { pages: app.pdfDocument.numPages, textItems: textItems.length };
+          expect(app.pdfDocument.numPages === sums.get(scanned.id).pages && textItems.length > 0, 'Reader: same pages and a text layer ' + JSON.stringify(report.steps.reader));
+          try {
+            raw(app.eventBus).dispatch('find', Components.utils.cloneInto({ source: null, type: '', query: word, caseSensitive: false, entireWord: false, highlightAll: true, findPrevious: false, matchDiacritics: false }, readerOf(result)._internalReader._primaryView._iframeWindow));
+            await waitUntil(() => (raw(app.findController) && raw(app.findController)._matchesCountTotal) > 0, 'reader find', 20000);
+            report.steps.reader.findMatches = raw(app.findController)._matchesCountTotal;
+          } catch (e) { report.steps.reader.findError = String(e.message || e); }
+          await delay(800);
+          await snapWin(win, 'ocr-reader-result');
+          // 9. Cancel a running job: nothing is added, the original stays.
+          const before = parent.getAttachments().length;
+          [id] = await OS.enqueue([spec(long)]);
+          await waitUntil(() => { const j = jobOf(id); return j.status === 'running' && (j.progress.done || 0) >= 1; }, 'long job recognising', 180000);
+          await OS.cancel(id);
+          await waitUntil(() => finished(id), 'cancelled job', 30000);
+          await delay(1000);
+          report.steps.cancel = { status: jobOf(id).status, attachmentsAdded: parent.getAttachments().length - before, jobFolderLeft: await IOUtils.exists(PathUtils.join(OS.paths().engine, 'jobs', id)) };
+          expect(jobOf(id).status === 'cancelled' && report.steps.cancel.attachmentsAdded === 0, 'Cancel: ' + JSON.stringify(report.steps.cancel));
+          expect(await sameBytes(await long.getFilePathAsync(), docsDir + '/long.pdf'), 'Original unchanged after cancel');
+          // 10. Replace, with an annotation on the document; then restore the original.
+          const ann = new Zotero.Item('annotation');
+          ann.libraryID = partial.libraryID; ann.parentID = partial.id;
+          ann.annotationType = 'highlight'; ann.annotationComment = 'smoke'; ann.annotationColor = '#ffd400'; ann.annotationPageLabel = '1';
+          ann.annotationSortIndex = '00000|000100|00100'; ann.annotationPosition = JSON.stringify({ pageIndex: 0, rects: [[100, 100, 200, 120]] });
+          await ann.saveTx();
+          const partialPath = await partial.getFilePathAsync();
+          [id] = await OS.enqueue([spec(partial, { destination: 'replace' })]);
+          await waitUntil(() => finished(id), 'replace job', 600000);
+          job = jobOf(id);
+          expect(job.status === 'done', 'Replace job: ' + job.status + ' ' + JSON.stringify(job.error));
+          report.steps.replace = { destination: job.result.destination, notices: job.result.notices, changed: !(await sameBytes(partialPath, docsDir + '/partial.pdf')) };
+          expect(job.result.destination === 'replace' && report.steps.replace.changed, 'Replaced in place: ' + JSON.stringify(report.steps.replace));
+          const kept = await Zotero.Items.getAsync(ann.id);
+          expect(kept && !kept.deleted && kept.parentID === partial.id, 'The annotation survives the replacement');
+          await OS.restoreOriginal(job.result.documentId);
+          report.steps.replace.restoredByteForByte = await sameBytes(partialPath, docsDir + '/partial.pdf');
+          expect(report.steps.replace.restoredByteForByte, 'Original restored byte for byte');
+          // 11. A damaged file: a sentence, not a trace.
+          [id] = await OS.enqueue([spec(damaged)]);
+          await waitUntil(() => finished(id), 'damaged job', 300000);
+          job = jobOf(id);
+          report.steps.damaged = { status: job.status, code: job.error && job.error.code, text: job.error ? OS.errorText(job.error.code) : '' };
+          expect(job.status === 'failed' ? (/^OCR_/.test(job.error.code) && !/OCR_/.test(report.steps.damaged.text)) : job.result.verify.issues.length === 0, 'Damaged file: ' + JSON.stringify(report.steps.damaged));
+          // 12. The documents tab lists the results.
+          report.steps.documents = (await OS.documents()).length;
+          expect(report.steps.documents >= 2, 'Documents listed');
+          cw = await openCenter();
+          await showTab(cw, 1); await snapWin(cw, 'ocr-center-queue-jobs');
+          await showTab(cw, 2); await snapWin(cw, 'ocr-center-documents-results');
+          await closeCenter(cw);
+          // 13. A job running when Zotero quits is queued again and finishes in the next session.
+          [id] = await OS.enqueue([spec(long)]);
+          await waitUntil(() => jobOf(id).status === 'running', 'job before the restart', 60000);
+          await delay(3000);
+          await IOUtils.writeUTF8(shots + '/ocr-restart-job.json', JSON.stringify({ id }));
+          await IOUtils.writeUTF8(shots + '/ocr-smoke.json', JSON.stringify(report, null, 2));
+          Zotero.debug('[Nodus smoke] ocr passed ' + JSON.stringify(report.steps.detection));
+        }
         if (phase === 'save-credentials' && ${citationsSmoke}) {
           const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
           const waitUntil = async (fn, label, ms = 60000) => { const deadline = Date.now() + ms; while (!(await fn())) { if (Date.now() > deadline) throw new Error('Citations timeout: ' + label); await delay(100); } };
@@ -1128,6 +1346,22 @@ function startup() {
           expect(await store.setKey('openai', '') && await store.setKey('gemini', '') && await store.setManual(0, ''), 'Credential deletion failed');
           expect(await store.getKey('openai') === '' && await store.getKey('gemini') === '' && (await store.getManual()).token === '', 'Deleted credentials remain readable');
           Zotero.debug('[Nodus smoke] encrypted credential restart and deletion passed');
+        }
+        if (phase === 'verify-credentials' && ${ocrSmoke}) {
+          const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+          const waitUntil = async (fn, label, ms = 600000) => { const deadline = Date.now() + ms; while (!(await fn())) { if (Date.now() > deadline) throw new Error('OCR timeout: ' + label); await delay(250); } };
+          const shots = ${JSON.stringify(shotsDir)};
+          const OS = store.importModule('ocr-service.sys.mjs').OcrService;
+          const { id } = JSON.parse(await IOUtils.readUTF8(shots + '/ocr-restart-job.json'));
+          const first = OS.jobs().find(j => j.id === id);
+          expect(first && first.status !== 'failed' && first.status !== 'cancelled', 'The interrupted job is still in the queue: ' + (first && first.status));
+          await waitUntil(() => ['done', 'failed', 'cancelled'].includes(OS.jobs().find(j => j.id === id).status), 'recovered job');
+          const job = OS.jobs().find(j => j.id === id);
+          expect(job.status === 'done', 'The recovered job finished: ' + job.status + ' ' + JSON.stringify(job.error));
+          const report = JSON.parse(await IOUtils.readUTF8(shots + '/ocr-smoke.json'));
+          report.steps.restart = { statusAfterRestart: first.status, recovered: !!(first.recovered || job.recovered), finished: job.status };
+          await IOUtils.writeUTF8(shots + '/ocr-smoke.json', JSON.stringify(report, null, 2));
+          Zotero.debug('[Nodus smoke] ocr restart passed');
         }
         if (phase === 'verify-credentials' && ${backupSmoke}) {
           // Bootstrap put the staged backup in place before anything opened these files.
@@ -1355,7 +1589,7 @@ const startZotero = () => {
     env: { ...globalThis.process.env, MOZ_NO_REMOTE: '1' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  const append = (chunk) => { output = (output + chunk.toString()).slice(-2_000_000); if (embeddingBenchmark || embeddingSwitchSmoke || automaticPreparationSmoke || layoutSmoke || updateSmoke || canvasSmoke || notepadSmoke || citationsSmoke || readmeShots) writeFileSync(path.join(profileDir, logName), output); };
+  const append = (chunk) => { output = (output + chunk.toString()).slice(-2_000_000); if (embeddingBenchmark || embeddingSwitchSmoke || automaticPreparationSmoke || layoutSmoke || updateSmoke || canvasSmoke || notepadSmoke || citationsSmoke || readmeShots || ocrSmoke) writeFileSync(path.join(profileDir, logName), output); };
   process.stdout.on('data', append);
   process.stderr.on('data', append);
   return process;
@@ -1427,7 +1661,7 @@ try {
     throw new Error(`Zotero did not start the registered add-on within ${timeoutMs} ms\nstate=${JSON.stringify(readState())}\n${diagnostic()}`);
   }
   writeFileSync(quitRequestPath, 'save-credentials');
-  const shutdownDeadline = Date.now() + ((embeddingBenchmark || embeddingSwitchSmoke || automaticPreparationSmoke) ? 1_800_000 : (layoutSmoke || updateSmoke || canvasSmoke || backupSmoke || notepadSmoke || citationsSmoke || readmeShots) ? 240_000 : 20_000);
+  const shutdownDeadline = Date.now() + ((embeddingBenchmark || embeddingSwitchSmoke || automaticPreparationSmoke || ocrSmoke) ? 1_800_000 : (layoutSmoke || updateSmoke || canvasSmoke || backupSmoke || notepadSmoke || citationsSmoke || readmeShots) ? 240_000 : 20_000);
   while (child.exitCode === null && child.signalCode === null && Date.now() < shutdownDeadline) {
     if (output.includes('[Nodus smoke] FAILED:')) throw new Error(diagnostic());
     await wait(100);
@@ -1444,6 +1678,7 @@ try {
   if (canvasSmoke && !output.includes('[Nodus smoke] canvas passed')) throw new Error('Missing Research Canvas proof');
   if (notepadSmoke && !output.includes('[Nodus smoke] notepad passed')) throw new Error('Missing Notepad proof');
   if (citationsSmoke && !output.includes('[Nodus smoke] citations passed')) throw new Error('Missing Smart Citations proof');
+  if (ocrSmoke && !output.includes('[Nodus smoke] ocr passed')) throw new Error('Missing OCR Center proof');
   if (readmeShots && !output.includes('[Nodus smoke] readme shots written')) throw new Error('Missing README captures');
   if (backupSmoke && !output.includes('[Nodus smoke] backup exported and staged')) throw new Error('Missing backup export proof');
   const encryptedLogins = JSON.parse(readFileSync(path.join(profileDir, 'logins.json'), 'utf8'));
@@ -1457,7 +1692,7 @@ try {
   // that credentials survive on disk and can still be removed securely.
   writeFileSync(quitRequestPath, 'verify-credentials');
   child = startZotero();
-  const restartDeadline = Date.now() + timeoutMs;
+  const restartDeadline = Date.now() + (ocrSmoke ? Math.max(timeoutMs, 900_000) : timeoutMs);
   while (child.exitCode === null && child.signalCode === null && Date.now() < restartDeadline) {
     if (output.includes('[Nodus smoke] FAILED:')) throw new Error(diagnostic());
     await wait(100);
@@ -1466,6 +1701,7 @@ try {
     || !output.includes('[Nodus smoke] encrypted credential restart and deletion passed')) {
     throw new Error(`Credential verification after restart failed\n${diagnostic()}`);
   }
+  if (ocrSmoke && !output.includes('[Nodus smoke] ocr restart passed')) throw new Error(`OCR job after restart failed\n${diagnostic()}`);
   if (backupSmoke && !output.includes('[Nodus smoke] backup restored passed')) throw new Error(`Backup restore after restart failed\n${diagnostic()}`);
   if (embeddingBenchmark) {
     const report = JSON.parse(readFileSync(benchmarkOutput, 'utf8'));
@@ -1473,7 +1709,7 @@ try {
   }
   succeeded = true;
   console.log(`Zotero live smoke passed: ${addon.id} v${manifest.version} on ${zoteroBin}`);
-  if (layoutSmoke || canvasSmoke || backupSmoke || notepadSmoke || citationsSmoke || readmeShots) console.log(`Captures: ${shotsDir}`);
+  if (layoutSmoke || canvasSmoke || backupSmoke || notepadSmoke || citationsSmoke || readmeShots || ocrSmoke) console.log(`Captures: ${shotsDir}`);
   console.log('registered=true active=true appDisabled=false userDisabled=false backgroundUpdates=disabled startup=true ui=true evidence=true normalShutdown=true credentials=encrypted migration=true credentialRestart=true credentialDeletion=true itemHistory=true historyRestart=true historyDeletion=true');
 } finally {
   await stopZotero();
