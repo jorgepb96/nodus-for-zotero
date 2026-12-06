@@ -22,6 +22,8 @@ const TRANSLATE_BTN_CLASS = "nodus-translate-btn";
 const READER_TRANSLATE_ID = "nodus-translate-btn";
 // Research Canvas buttons: one per library view, one per reader.
 const CANVAS_BTN_CLASS = "nodus-canvas-btn";
+// OCR Center button: one per library view (the reader has the sidebar's OCR section).
+const OCR_BTN_CLASS = "nodus-ocr-btn";
 const READER_CANVAS_ID = "nodus-canvas-btn";
 const READ_ICON =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -171,6 +173,15 @@ async function startup({ version, rootURI, resourceURI }) {
       if (ev.kind === "jobs" || ev.kind === "settings") refreshTranslateButtons();
     });
   } catch (e) { Zotero.logError(e); Nodus.translation = null; }
+  // OCR Center: local OCR of PDFs. Its engines, queue and results live for the whole
+  // session, apart from the window and the sidebar section that show them.
+  try {
+    Nodus.ocr = importNodusModule("ocr-service.sys.mjs").OcrService;
+    await Nodus.ocr.start({ version, pluginID: PLUGIN_ID });
+    Nodus.ocrOff = Nodus.ocr.onChange((ev) => {
+      if (ev.kind === "jobs" || ev.kind === "settings") refreshOcrButtons();
+    });
+  } catch (e) { Zotero.logError(e); Nodus.ocr = null; }
   // Research Canvas: local canvases, its window and the "Add to Research Canvas" menus.
   try {
     Nodus.canvas = importNodusModule("canvas-store.sys.mjs").CanvasService;
@@ -274,6 +285,11 @@ async function shutdown(data, reason) {
   // The canvas window saves pending changes before it closes.
   try { await Nodus.canvas?.shutdown(); } catch (e) { Zotero.logError(e); }
   Nodus.canvas = null;
+  try { Nodus.ocrOff?.(); } catch (e) {}
+  Nodus.ocrOff = null;
+  // Running OCR jobs stop (their temporary files stay until the next session queues them again).
+  try { await Nodus.ocr?.shutdown(); } catch (e) { Zotero.logError(e); }
+  Nodus.ocr = null;
   try { Nodus.translationOff?.(); } catch (e) {}
   Nodus.translationOff = null;
   // Running translations stop here and resume first in the next session.
@@ -523,6 +539,21 @@ function addLibraryButton(window, libraryView) {
     group.insertBefore(cbtn, last.nextSibling);
     paintCanvasButton(cbtn, window);
   }
+  if (Nodus.ocr) {
+    const obtn = doc.createXULElement("toolbarbutton");
+    obtn.classList.add("zotero-tb-button", OCR_BTN_CLASS);
+    obtn.setAttribute("tabindex", "-1");
+    obtn.style.width = "40px";
+    obtn.style.paddingInline = "10px";
+    obtn.addEventListener("command", () => {
+      let ids = [];
+      try { ids = window.ZoteroPane.getSelectedItems().map((item) => item.id); } catch (e) {}
+      Nodus.ocr?.openCenter({ itemIDs: ids, tab: "ocr" });
+    });
+    const last = group.querySelector("." + CANVAS_BTN_CLASS) || group.querySelector("." + TRANSLATE_BTN_CLASS) || btn;
+    group.insertBefore(obtn, last.nextSibling);
+    paintOcrButton(obtn, window);
+  }
 }
 function libraryButtons(window) {
   return [...window.document.querySelectorAll("." + BTN_CLASS + ", #" + BTN_ID)];
@@ -536,12 +567,13 @@ function refreshLibraryButtonIcons() {
   });
   refreshToolButtons();
 }
-function refreshToolButtons() { refreshTranslateButtons(); refreshCanvasButtons(); relayoutReaderGroups(); try { Nodus.citationsReader?.repaint(); } catch (e) {} }
+function refreshToolButtons() { refreshTranslateButtons(); refreshCanvasButtons(); refreshOcrButtons(); relayoutReaderGroups(); try { Nodus.citationsReader?.repaint(); } catch (e) {} }
 
 function removeLibraryButton(window) {
   for (const b of libraryButtons(window)) b.remove();
   for (const b of window.document.querySelectorAll("." + TRANSLATE_BTN_CLASS)) b.remove();
   for (const b of window.document.querySelectorAll("." + CANVAS_BTN_CLASS)) b.remove();
+  for (const b of window.document.querySelectorAll("." + OCR_BTN_CLASS)) b.remove();
 }
 
 // ---------------------------------------------------- Research Canvas buttons
@@ -664,6 +696,35 @@ function refreshTranslateButtons() {
       if (btn) paintReaderTranslateButton(btn, doc);
     } catch (e) {}
   }
+}
+
+// ------------------------------------------------- OCR Center button
+
+// The Lucide "scan-text" glyph, with the number of active OCR jobs in a pill.
+function ocrIconSvg(color, count) {
+  const glyph = '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/>';
+  if (!count) {
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + glyph + "</svg>";
+  }
+  const label = count > 9 ? "9+" : String(count);
+  const accent = accentHex();
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24">' +
+    '<g fill="none" stroke="' + color + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 2) scale(0.88)">' + glyph + "</g>" +
+    '<rect x="' + (label.length > 1 ? 10 : 13) + '" y="0" width="' + (label.length > 1 ? 14 : 11) + '" height="11" rx="5.5" fill="' + accent + '"/>' +
+    '<text x="' + (label.length > 1 ? 17 : 18.5) + '" y="8.6" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" font-weight="700" fill="' + onAccent(accent) + '">' + label + "</text></svg>";
+}
+function paintOcrButton(btn, win) {
+  if (!btn || !Nodus.ocr) return;
+  let tip = "OCR Center";
+  const n = Nodus.ocr.activeCount();
+  try { const t = Nodus.ocr.strings(); tip = n ? t("btn.tipActive", { n }) : t("btn.tip"); } catch (e) {}
+  btn.setAttribute("tooltiptext", tip);
+  btn.setAttribute("aria-label", tip);
+  btn.style.listStyleImage = 'url("data:image/svg+xml;charset=utf-8,' + encodeURIComponent(ocrIconSvg(accentText(win), n)) + '")';
+}
+function refreshOcrButtons() {
+  if (!Nodus.ocr) return;
+  try { eachMainWindow((w) => { for (const b of w.document.querySelectorAll("." + OCR_BTN_CLASS)) paintOcrButton(b, w); }); } catch (e) {}
 }
 
 // ----------------------------------------------------------- reader toolbar

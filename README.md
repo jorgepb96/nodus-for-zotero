@@ -59,6 +59,10 @@ The Nodus button appears in the library toolbar and in the reader. Updates arriv
 - **Study.** Multiple-choice questions on the document you're reading, with your progress and a review of your mistakes.
 - **Visuals.** Posters and infographics of a document with the image model you choose.
 
+### Make scans searchable
+
+- **OCR Center.** Add an invisible text layer to scanned PDFs, on this computer, with Tesseract (fast or best models, per language) or the optional RapidOCR PP-OCRv6 engines, both through OCRmyPDF. It finds the pages without text, recognises only those by default, and keeps the pages' images as they were. The result is attached next to the original, replaces it after a verified backup, or is exported as PDF, TXT or Markdown, and Zotero indexes it. Work from a window that browses whole collections, with a queue and a list of results, or from the OCR tab of the sidebar. Tools that need text offer OCR when a document has none.
+
 ### Translate
 
 - **Translation Center.** Translate a whole PDF or EPUB, or only some pages or chapters, keeping the layout. Get the translation alone, side by side with the original or interleaved, and attach it to the Zotero item.
@@ -111,6 +115,7 @@ Switch between them in the plugin's Settings at any time.
 - Document text goes only to the AI provider you picked, and only when you ask for something. With a local model, nothing leaves your computer.
 - API keys are stored encrypted in Zotero's password manager and never go into backups.
 - Smart Citations, the reading tools and the offline voices work without the network.
+- The OCR Center recognises text on this computer. It goes online only to install its engine and language data, when you ask.
 - There's no account, no analytics and no Nodus server.
 
 Details are in [PRIVACY.md](PRIVACY.md). Security problems are reported privately, as [SECURITY.md](SECURITY.md) explains.

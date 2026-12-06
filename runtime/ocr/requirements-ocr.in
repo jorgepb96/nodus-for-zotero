@@ -1,0 +1,5 @@
+# OCR Center (Nodus for Zotero): the base engine. OCRmyPDF builds the invisible text layer
+# (fpdf2 renderer, pypdfium2 rasterizer: no Ghostscript, no system binaries); tesserocr
+# carries libtesseract and Leptonica inside its wheels. Regenerate the lock with lock.sh.
+ocrmypdf==17.15.1
+tesserocr==2.13.0

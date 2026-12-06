@@ -42,6 +42,9 @@ export function translatePythonManifest() {
   for (const [key, value] of Object.entries(m.platforms || {})) platforms[key] = { triple: value.triple, sha256: value.sha256 };
   return { version: m.python, build: m.pythonBuild, platforms };
 }
+// OCR Center: the driver, its OCRmyPDF plugin, the hash-pinned locks and the pinned models.
+const ocrDir = path.join(repoRoot, 'runtime', 'ocr');
+export const OCR_FILES = ['nodus_ocr.py', 'nodus_ocr_plugin.py', 'requirements-ocr.lock', 'requirements-rapidocr.lock', 'models.json'];
 export const TTS_SIDECAR_FILES = [
   'serve.py', 'ming_text.py', 'fragment_guard.py', 'prompt_audio.py',
   'backend_kokoro.py', 'backend_phonon.py', 'backend_pocket.py',
@@ -173,6 +176,11 @@ export function buildXpi() {
     mkdirSync(translateOut, { recursive: true });
     for (const name of TRANSLATE_FILES) cpSync(path.join(translateDir, name), path.join(translateOut, name));
     writeFileSync(path.join(translateOut, 'python.json'), JSON.stringify(translatePythonManifest(), null, 2) + '\n');
+    const ocrOut = path.join(runtimeDir, 'ocr');
+    mkdirSync(ocrOut, { recursive: true });
+    for (const name of OCR_FILES) cpSync(path.join(ocrDir, name), path.join(ocrOut, name));
+    // The same pinned Python build as the other runtimes (one download serves them all).
+    writeFileSync(path.join(ocrOut, 'python.json'), JSON.stringify(translatePythonManifest(), null, 2) + '\n');
     for (const name of ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm', 'ort-wasm-simd-threaded.asyncify.mjs', 'ort-wasm-simd-threaded.asyncify.wasm', 'ort-wasm-simd-threaded.jspi.mjs', 'ort-wasm-simd-threaded.jspi.wasm']) {
       cpSync(path.join(onnxRuntimeWebDist(), name), path.join(runtimeDir, name));
     }
@@ -201,6 +209,11 @@ export function buildXpi() {
       'content/translation-core.sys.mjs',
       'content/translation-epub.sys.mjs',
       'content/translation-strings.sys.mjs',
+      // OCR Center: the window, the sidebar section, the session modules and the runtime.
+      ...['ocr-center.html', 'ocr-center.css', 'ocr-center.js', 'ocr-style-loader.js', 'ocr-sidebar.js',
+        'ocr-core.sys.mjs', 'ocr-service.sys.mjs', 'ocr-strings.sys.mjs'].map((name) => `content/${name}`),
+      ...OCR_FILES.map((name) => `content/runtime/ocr/${name}`),
+      'content/runtime/ocr/python.json',
       // Research Canvas: the window, its picker and the session modules it loads.
       ...['research-canvas.html', 'research-canvas.css', 'canvas-picker.html', 'canvas-picker.js', 'canvas-style-loader.js',
         'canvas-app.js', 'canvas-engine.js', 'canvas-explorer.js', 'canvas-inspector.js', 'canvas-ui.js',

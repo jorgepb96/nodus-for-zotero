@@ -110,6 +110,49 @@ installed distributions. The plugin drives BabelDOC from `runtime/babeldoc/nodus
 
 - Source: https://github.com/funstory-ai/BabelDOC and https://pypi.org/project/babeldoc/0.8.1/
 
+**OCR Center.** Installed only when the user asks, from Settings of the OCR Center, into
+`<Zotero profile>/nodus-zotero-ocr/`; nothing of it is bundled except the driver
+(`runtime/ocr/nodus_ocr.py`, `nodus_ocr_plugin.py`, AGPL-3.0-only) and the locks. It uses the
+same pinned python-build-standalone CPython as the runtimes above and installs unmodified
+wheels from PyPI, each pinned by SHA-256 in `runtime/ocr/requirements-ocr.lock` and
+`requirements-rapidocr.lock`. The licence texts travel inside the installed distributions.
+
+- OCRmyPDF 17.15.1 — MPL-2.0. <https://github.com/ocrmypdf/OCRmyPDF>
+- tesserocr 2.13.0 — MIT; its wheels carry Tesseract 5.5.4 (Apache-2.0) and Leptonica
+  (BSD-2-Clause-style Leptonica licence). <https://github.com/sirfz/tesserocr>,
+  <https://github.com/tesseract-ocr/tesseract>, <http://www.leptonica.org/>
+- pikepdf 10.18.4 — MPL-2.0; its wheels carry qpdf (Apache-2.0).
+- pypdfium2 5.15.2 — BSD-3-Clause and Apache-2.0; its wheels carry PDFium (BSD-3-Clause and
+  Apache-2.0, with the licences of PDFium's own dependencies).
+- fpdf2 2.9.0 and img2pdf 0.6.3 — LGPL-3.0. Used unmodified as separate, replaceable packages.
+- pdfminer.six (MIT), Pillow (MIT-CMU), lxml (BSD-3-Clause), fonttools (MIT), uharfbuzz
+  (Apache-2.0; HarfBuzz, MIT), pluggy (MIT), rich (MIT), pygments (BSD-2-Clause),
+  markdown-it-py and mdurl (MIT), packaging (Apache-2.0 OR BSD-2-Clause), cryptography
+  (Apache-2.0 OR BSD-3-Clause), cffi (MIT-0), pycparser (BSD-3-Clause), pydantic,
+  pydantic-core, annotated-types, typing-inspection (MIT), typing-extensions (PSF-2.0), attrs
+  (MIT), jsonschema, jsonschema-specifications, referencing, rpds-py (MIT), certifi (MPL-2.0),
+  requests (Apache-2.0), urllib3, charset-normalizer (MIT), idna (BSD-3-Clause), tqdm
+  (MPL-2.0 AND MIT), colorlog (MIT), numpy (BSD-3-Clause and others listed in its wheel).
+- Optional RapidOCR add-on: rapidocr 3.10.0 (Apache-2.0), onnxruntime 1.32.0 (MIT),
+  opencv-python-headless 5.1.0.95 (Apache-2.0), shapely (BSD-3-Clause), pyclipper (MIT),
+  omegaconf (BSD-3-Clause), PyYAML (MIT), six (MIT), protobuf (BSD-3-Clause), flatbuffers
+  (Apache-2.0), colorama on Windows (BSD-3-Clause).
+
+Language data and models, downloaded on demand and checked against the SHA-256 in
+`runtime/ocr/models.json`:
+
+- Tesseract `tessdata_fast` and `tessdata_best` — Apache-2.0, from
+  <https://github.com/tesseract-ocr/tessdata_fast> and
+  <https://github.com/tesseract-ocr/tessdata_best> at pinned commits.
+- PaddleOCR PP-OCRv6 detection and recognition models (tiny, small, medium) — Apache-2.0,
+  exported to ONNX by RapidAI, from the RapidOCR v3.10.0 release on ModelScope; the small ones
+  ship inside the rapidocr wheel.
+- PP-LCNet_x1_0_doc_ori document-orientation model — Apache-2.0, from PaddlePaddle on
+  Hugging Face.
+
+All of these licences allow use and redistribution alongside AGPL-3.0 software; the plugin
+redistributes none of them.
+
 **Voices.** Listen can run its voices without Nodus Research. It installs the
 hash-pinned runtime for the chosen engine from `runtime/ming-tts/requirements-*.lock`
 and downloads the model only when the user asks:

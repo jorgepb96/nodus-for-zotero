@@ -577,6 +577,10 @@
       if (d && d.code) meta.append(h("span", { text: t("tr.detected", { lang: langName(d.code) }) }));
       if (doc.info.scanned) flags.append(h("span", { class: "tc-pill tc-pill--warn", title: t("tr.scanned") }, icon("alert", 12), t("tr.scanned").split(":")[0]));
       else if (doc.info.scannedPages && doc.info.scannedPages.length) flags.append(h("span", { class: "tc-pill tc-pill--warn" }, t("tr.someScanned", { n: doc.info.scannedPages.length })));
+      // Scanned pages: offer the OCR Center (never started on its own).
+      if (doc.attachmentID && (doc.info.scanned || (doc.info.scannedPages && doc.info.scannedPages.length))) {
+        flags.append(h("button", { type: "button", class: "tc-link", onclick: () => openOcr(doc) }, t("tr.runOcr")));
+      }
     }
     if (isEpub(doc) && doc.info && !doc.info.chars.some(Boolean)) flags.append(h("span", { class: "tc-pill tc-pill--warn", text: t("err.TR_EPUB_EMPTY") }));
     if (doc.error) flags.append(h("span", { class: "tc-pill tc-pill--bad" }, doc.error === "noPdf" ? t("tr.noPdf") : errText(doc.error)));
@@ -587,6 +591,11 @@
       h("div", { style: "min-width:0" }, h("div", { class: "tc-doc-title tc-clamp2", title: doc.title, text: doc.title }), meta, flags.childNodes.length ? flags : null),
       h("button", { type: "button", class: "tc-icon-btn tc-icon-btn--bad", title: t("tr.remove"), "aria-label": t("tr.remove"), html: ico("x"),
         onclick: () => { state.docs = state.docs.filter((d) => d !== doc); state.outline = null; state.section = -1; if (state.docs.length === 1) loadOutline(state.docs[0]); if (state.docs.length !== 1) state.scope = "all"; renderTranslate(); } }));
+  }
+  function openOcr(doc) {
+    try {
+      NS.importModule("ocr-service.sys.mjs").OcrService.openCenter({ itemIDs: [doc.attachmentID], tab: "ocr" });
+    } catch (e) { Zotero.logError(e); }
   }
   function engineLine() {
     const e = state.engine;
