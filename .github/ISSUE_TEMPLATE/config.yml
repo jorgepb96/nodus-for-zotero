@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/jorgepb96/nodus-for-zotero/discussions
+    about: Ask how something works or share an idea before it becomes a request.
+  - name: Report a security vulnerability
+    url: https://github.com/jorgepb96/nodus-for-zotero/security/advisories/new
+    about: Report security vulnerabilities privately. Do not disclose them in a public issue.
+  - name: Nodus Research desktop app
+    url: https://github.com/jorgepb96/nodus/issues/new/choose
+    about: Problems with the Nodus desktop app itself (not the Zotero plugin) go to the Nodus repository.

@@ -1,0 +1,49 @@
+{
+  "name": "nodus-for-zotero",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Nodus for Zotero: read, listen, annotate, translate and chat with your sources inside Zotero.",
+  "license": "AGPL-3.0-only",
+  "author": "Jorge Pérez Burgueño",
+  "homepage": "https://nodusresearch.com/zotero/",
+  "repository": { "type": "git", "url": "https://github.com/jorgepb96/nodus-for-zotero.git" },
+  "bugs": { "url": "https://github.com/jorgepb96/nodus-for-zotero/issues" },
+  "type": "module",
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "build": "node scripts/build-zotero-xpi.mjs",
+    "test": "node --test --test-concurrency=1 scripts/test-*.mjs",
+    "lint": "eslint --no-eslintrc -c scripts/eslint-zotero.cjs --ext .js,.mjs zotero-plugin \"scripts/*zotero*.mjs\" scripts/release.mjs scripts/eslint-zotero.cjs",
+    "typecheck": "tsc --noEmit -p zotero-plugin/notepad/tsconfig.json",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run build",
+    "smoke": "node scripts/smoke-zotero-xpi.mjs",
+    "release:check": "node scripts/release.mjs --tag"
+  },
+  "dependencies": {
+    "@blocknote/ariakit": "0.55.0",
+    "@blocknote/core": "0.55.0",
+    "@blocknote/react": "0.55.0",
+    "@floating-ui/react": "^0.27.20",
+    "@nodus/embeddinggemma-transformers": "npm:@huggingface/transformers@4.3.1",
+    "@tiptap/pm": "^3.31.4",
+    "@xmldom/xmldom": "0.9.12",
+    "diff": "^9.0.0",
+    "docx": "^9.7.1",
+    "katex": "^0.17.0",
+    "pdf-lib": "^1.17.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/katex": "^0.16.8",
+    "@types/node": "^22.19.21",
+    "@types/react": "^18.3.31",
+    "@types/react-dom": "^18.3.7",
+    "adm-zip": "^0.6.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^8.57.1",
+    "jsdom": "^23.2.0",
+    "jszip": "^3.10.1",
+    "typescript": "^5.9.3"
+  }
+}

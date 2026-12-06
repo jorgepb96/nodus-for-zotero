@@ -1,0 +1,124 @@
+name: Release
+
+# Push a tag vX.Y.Z[.N] on main to publish that version of the plugin.
+# The tag must match zotero-plugin/manifest.json, have English notes in
+# docs/releases/<version>.md and be newer than the published release.
+#
+# The release becomes Latest, so the update_url in the manifest
+# (/releases/latest/download/updates.json) offers it to every installed copy.
+# Its updates.json keeps every earlier version, newest first; each entry links
+# its immutable tag download and its SHA-256.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to publish (vX.Y.Z[.N])
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Test, package and publish the plugin
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      ONNXRUNTIME_NODE_INSTALL: skip
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+    steps:
+      - name: Checkout the tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Read the published feed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          feed_dir="$RUNNER_TEMP/feed"
+          mkdir -p "$feed_dir/previous"
+          echo "feed_dir=$feed_dir" >> "$GITHUB_ENV"
+          if latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null)" && [[ -n "$latest" && "$latest" != "$RELEASE_TAG" ]]; then
+            gh release download "$latest" --repo "$GITHUB_REPOSITORY" --pattern updates.json --dir "$feed_dir/previous"
+            previous="$(jq -r '.addons["nodus-zotero@nodus.app"].updates[0].version' "$feed_dir/previous/updates.json")"
+            echo "Published: $latest ($previous)"
+          else
+            previous=""
+            echo "No earlier release in this repository"
+          fi
+          echo "previous=$previous" >> "$GITHUB_ENV"
+
+      - name: Check tag, version and release notes
+        id: check
+        run: node scripts/release.mjs --tag "$RELEASE_TAG" --previous "$previous" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Install dependencies without install scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Lint, typecheck and test
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+
+      - name: Build the XPI and its integrity manifest
+        env:
+          ZOTERO_XPI_BASE: https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag || github.ref_name }}/
+        run: npm run build
+
+      - name: Merge the published update feed
+        run: |
+          if [[ -f "$feed_dir/previous/updates.json" ]]; then
+            node scripts/release.mjs --merge-updates "$feed_dir/previous/updates.json" dist-zotero/updates.json dist-zotero/updates.merged.json
+            mv dist-zotero/updates.merged.json dist-zotero/updates.json
+          fi
+          jq -r '.addons["nodus-zotero@nodus.app"].updates[].version' dist-zotero/updates.json
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.check.outputs.version }}
+          NOTES: ${{ steps.check.outputs.notes }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            dist-zotero/nodus-zotero.xpi \
+            dist-zotero/updates.json \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --latest \
+            --title "Nodus for Zotero $VERSION" \
+            --notes-file "$NOTES"
+
+      - name: Verify what Zotero will download
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          verify_dir="$(mktemp -d)"
+          curl -fsSL -o "$verify_dir/updates.json" "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/updates.json"
+          top="$(jq -r '.addons["nodus-zotero@nodus.app"].updates[0]' "$verify_dir/updates.json")"
+          [[ "$(jq -r .version <<<"$top")" == "$VERSION" ]] || { echo "::error::The Latest feed offers $(jq -r .version <<<"$top"), expected $VERSION"; exit 1; }
+          link="$(jq -r .update_link <<<"$top")"
+          [[ "$link" == "https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/nodus-zotero.xpi" ]] || { echo "::error::updates.json points at $link"; exit 1; }
+          curl -fsSL -o "$verify_dir/nodus-zotero.xpi" "$link"
+          expected="$(jq -r .update_hash <<<"$top")"
+          actual="sha256:$(sha256sum "$verify_dir/nodus-zotero.xpi" | awk '{print $1}')"
+          [[ "$expected" == "$actual" ]] || { echo "::error::Published XPI hash $actual does not match updates.json $expected"; exit 1; }
+          unzip -t "$verify_dir/nodus-zotero.xpi" >/dev/null
+          echo "Latest offers $VERSION from $link"

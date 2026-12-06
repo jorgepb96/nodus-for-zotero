@@ -1,0 +1,82 @@
+name: Bug report
+description: Report a reproducible problem or incorrect behavior in Nodus for Zotero.
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. Write your report in English and attach redacted screenshots whenever they help show it.
+
+        Don't include API keys, personal data, private notes, unpublished research or PDFs you aren't allowed to share. A public or made-up document is best when the problem depends on the file.
+
+        Security vulnerabilities go through the private security form, not this public issue.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the problem and include the exact error message, if any.
+      placeholder: Tell us what went wrong.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where in the plugin?
+      options:
+        - Chat
+        - Listen (voices, dictionary)
+        - Readings, Outline or Reading Notes
+        - Notepad
+        - Annotation Center or auto-highlight
+        - Smart Citations
+        - Translation Center
+        - Research Canvas
+        - Visuals, Podcasts, Concepts or Study
+        - Custom Properties
+        - Settings, backup or updates
+        - Something else
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest reliable sequence that reproduces the problem.
+      placeholder: |
+        1. Open…
+        2. Select…
+        3. Observe…
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      placeholder: What did you expect Nodus for Zotero to do?
+  - type: input
+    id: version
+    attributes:
+      label: Nodus for Zotero version
+      description: In Zotero, Tools › Plugins shows it next to the plugin's name.
+      placeholder: "5.21.0.17"
+  - type: input
+    id: zotero
+    attributes:
+      label: Zotero version
+      placeholder: "9.0.1"
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Standalone (no Nodus app)
+        - Connected to Nodus Research
+        - Not sure
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and architecture
+      placeholder: macOS 15 arm64, Windows 11 x64, Ubuntu 24.04 x64
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context
+      description: Redacted logs (Help › Debug Output Logging in Zotero) or screenshots if they help.

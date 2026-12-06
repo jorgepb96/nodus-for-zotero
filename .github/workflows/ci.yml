@@ -1,0 +1,50 @@
+name: CI
+
+# Runs on pull requests and by hand. Its `test` job is the required check:
+# lint, typecheck, every test (plugin and repository automation) and the XPI
+# build. A release runs the same checks again on the tagged commit.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      ONNXRUNTIME_NODE_INSTALL: skip
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies without install scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck Notepad
+        run: npm run typecheck
+      - name: Plugin and repository tests
+        run: npm test
+      - name: Build the XPI
+        run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nodus-zotero-plugin
+          path: |
+            dist-zotero/nodus-zotero.xpi
+            dist-zotero/updates.json
+          if-no-files-found: error
+          retention-days: 7
