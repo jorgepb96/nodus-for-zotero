@@ -27,7 +27,7 @@ It works on its own: bring your own API key or a model on your computer, and you
 
 The Nodus button appears in the library toolbar and in the reader. Updates arrive through **Tools › Plugins › ⚙ › Check for Updates**, like any other plugin. Every version, with its notes, is on the [releases page](https://github.com/jorgepb96/nodus-for-zotero/releases).
 
-## What it does
+## Features
 
 ### Ask your library
 
