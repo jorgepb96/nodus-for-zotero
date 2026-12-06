@@ -70,6 +70,17 @@ const citationFixtures = path.join(repoRoot, 'scripts/fixtures/zotero-citations'
 // author-year citations fixture) with highlights, Smart Citations and every main
 // view. Writes PNGs to --shots-dir (docs/screenshots when regenerating the README).
 const readmeShots = process.argv.includes('--readme-shots');
+// --chat-model <provider:model>, with --readme-shots: a local model (LM Studio or Ollama on
+// this computer) pinned for the captures, so the Chat shows a real answer with citations and the
+// Translation Center a chosen model, instead of the first-run prompts of a profile without one.
+const readmeChatModel = (() => {
+  const raw = argValue('--chat-model');
+  if (!raw) return null;
+  const at = raw.indexOf(':');
+  const provider = raw.slice(0, at), model = raw.slice(at + 1);
+  if (at < 1 || !model || !['lmstudio', 'ollama'].includes(provider)) throw new Error('--chat-model must be lmstudio:<model> or ollama:<model>');
+  return { provider, model };
+})();
 // Highlight rectangles for the README article, from the fixture's own glyph boxes.
 function phraseRects(chars, phrase) {
   const text = chars.map((ch) => ch.c).join('');
@@ -764,7 +775,25 @@ function startup() {
           const frame = win.document.getElementById('nodus-sidebar-frame').contentWindow;
           const fdoc = frame.document;
           await delay(1500);
-          await step('readme-chat', async () => { frame.switchTab('chat'); await delay(1200); await snapWindow(win, 'readme-chat'); });
+          const chatModel = ${JSON.stringify(readmeChatModel)};
+          if (chatModel) {
+            frame.NodusStore.setPinned([chatModel]);
+            frame.NodusStore.setModel('standalone', chatModel);
+            frame.NodusStore.setOnboarded(true);
+            fdoc.getElementById('nd-onboarding').hidden = true;
+            await frame.loadModelsForMode();
+            await delay(500);
+          }
+          await step('readme-chat', async () => {
+            frame.switchTab('chat'); await delay(1200);
+            if (chatModel) {
+              fdoc.getElementById('nd-input').value = 'What role did lighthouse keepers play in coastal trade, according to this article?';
+              fdoc.getElementById('nd-send').click();
+              await waitUntil(() => fdoc.querySelector('.nd-msg--assistant .nd-msg-actions') && fdoc.getElementById('nd-stop').hidden, 'chat answer', 240000);
+              await delay(1500);
+            }
+            await snapWindow(win, 'readme-chat');
+          });
           await step('readme-listen', async () => {
             frame.switchTab('listen'); await delay(800);
             // No voice is installed in this profile: show the player as it looks with one.
@@ -842,7 +871,9 @@ function startup() {
           });
           await step('readme-translation', async () => {
             const TS = store.importModule('translation-service.sys.mjs').TranslationService;
-            TS.setSettings({ targetLang: 'es', format: 'bilingual' });
+            TS.setSettings({ targetLang: 'es', format: 'bilingual', ...(chatModel ? { model: chatModel } : {}) });
+            // BabelDOC isn't installed in this profile: show the centre as it looks with the engine.
+            if (chatModel) TS.engine = async () => ({ supported: true, installed: true });
             const tw = TS.openCenter({ itemIDs: [pdf.id], tab: 'translate' });
             await waitUntil(() => tw.document && tw.document.readyState === 'complete', 'translation center');
             tw.resizeTo(1200, 820); await delay(2500);

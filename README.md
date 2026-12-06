@@ -73,7 +73,7 @@ All screenshots use a synthetic article and made-up references.
 
 <table>
   <tr>
-    <td width="33%"><img src="docs/screenshots/readme-chat.png" alt="The Zotero reader with four highlights and Smart Citations marks, next to the Nodus Chat"><br><sub>Reader, highlights and Chat</sub></td>
+    <td width="33%"><img src="docs/screenshots/readme-chat.png" alt="The Zotero reader with four highlights and Smart Citations marks, next to a Chat answer that cites page 1"><br><sub>Reader, highlights and Chat</sub></td>
     <td width="33%"><img src="docs/screenshots/readme-citations.png" alt="A Smart Citations card over the bibliography: the work is in the library with its PDF"><br><sub>Smart Citations</sub></td>
     <td width="33%"><img src="docs/screenshots/readme-listen.png" alt="The Listen tab with playback controls, highlight colours and speed"><br><sub>Listen offline</sub></td>
   </tr>
@@ -85,7 +85,7 @@ All screenshots use a synthetic article and made-up references.
   <tr>
     <td width="33%"><img src="docs/screenshots/readme-annotation-center.png" alt="The Annotation Center listing highlights with their comments and filters"><br><sub>Annotation Center</sub></td>
     <td width="33%"><img src="docs/screenshots/readme-canvas.png" alt="Research Canvas with references, annotations and connected cards"><br><sub>Research Canvas</sub></td>
-    <td width="33%"><img src="docs/screenshots/readme-translation.png" alt="The Translation Center set to translate an English paper into Spanish, bilingual output"><br><sub>Translation Center</sub></td>
+    <td width="33%"><img src="docs/screenshots/readme-translation.png" alt="The Translation Center set to translate an English paper into Spanish with a local model, bilingual output"><br><sub>Translation Center</sub></td>
   </tr>
 </table>
 
