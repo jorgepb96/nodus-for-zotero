@@ -3080,8 +3080,13 @@ async function prepareEvidence(query, signal) {
   await refreshItem(true);
   let indexes = await buildSelectedIndexes(false, signal);
   // A section chosen in Outline limits the evidence to its pages: the same grounding,
-  // narrower scope, and no extra model call.
+  // narrower scope, and no extra model call. Sections the user picked are the
+  // conversation's whole source and go to the model complete, every one of them:
+  // no budget, no search, no other document.
   indexes = sectionScopedIndexes(indexes);
+  const sectionIndexes = indexes.filter((index) => index && index.sectionScoped);
+  const sectionsChosen = sectionIndexes.length > 0;
+  if (sectionsChosen) indexes = sectionIndexes;
   if (!indexes.length) return { text: "", hits: [], method: "empty", truncated: false };
   const totalChars = indexes.reduce((n, x) => n + (x.totalChars || 0), 0);
   const totalTokens = indexes.reduce((n, index) =>
@@ -3121,12 +3126,13 @@ async function prepareEvidence(query, signal) {
   // "Reading Assistant" case: no retrieval/embeddings needed, just hand the
   // whole thing to the model — always, regardless of the configured strategy.
   const singleDocFits = indexes.length === 1 && totalTokens <= tokenBudget;
-  const strategy = singleDocFits ? "full" : (ctx.strategy === "auto" ? (totalTokens <= tokenBudget && indexes.length <= 5 ? "full" : "retrieval") : ctx.strategy);
+  const strategy = sectionsChosen || singleDocFits ? "full" : (ctx.strategy === "auto" ? (totalTokens <= tokenBudget && indexes.length <= 5 ? "full" : "retrieval") : ctx.strategy);
   if (strategy === "full") {
     // Reserve part of the budget so the pages the user is most likely to ask
     // about (current/first/last/explicit) are never the ones truncation drops.
-    const reserve = positionalHits.length ? Math.min(Math.round(tokenBudget * 0.35), 6000) : 0;
-    const full = NE.fullEvidencePrompt(indexes, { maxChars: (tokenBudget - reserve) * 5, maxTokens: tokenBudget - reserve });
+    const reserve = !sectionsChosen && positionalHits.length ? Math.min(Math.round(tokenBudget * 0.35), 6000) : 0;
+    const limits = sectionsChosen ? { maxChars: Infinity, maxTokens: Infinity } : { maxChars: (tokenBudget - reserve) * 5, maxTokens: tokenBudget - reserve };
+    const full = NE.fullEvidencePrompt(indexes, limits);
     const includedIds = new Set(full.hits.map((h) => h.id));
     const extraPositional = positionalHits.filter((h) => !includedIds.has(h.id));
     const hits = full.hits.concat(extraPositional);
@@ -3699,12 +3705,48 @@ function setStreamingAccessibility(bodyEl, active) {
     if (log) log.setAttribute("aria-busy", "false");
   }
 }
+// Where a cited passage is: its PDF page, the page the EPUB reader shows for it,
+// else its section.
+function citationLocation(hit) {
+  if (!hit) return "";
+  const isPdf = String(hit.contentType || "").toLowerCase() === "application/pdf";
+  if (isPdf && hit.pageLabel) return tf("citation.page", { page: hit.pageLabel });
+  if (hit.bookPageLabel) return tf("citation.page", { page: hit.bookPageLabel });
+  return hit.section ? "§ " + hit.section : t("source.label");
+}
+// EPUB passages carry no page in the full text, so every citation showed the
+// chapter. Once the answer is written, the passages it cites are found in the open
+// book and take the page the reader shows there (the print page list when the book
+// has one). Each section of the book is indexed once for all of them.
+async function labelEpubCitations(answer, signal) {
+  if (!NDR || !NDR.findPassages || !NE || !state.evidence || !state.evidence.size) return;
+  const reader = activeReader();
+  const cur = getCurrentItem();
+  if (!reader || !cur.attachment) return;
+  const hits = NE.citationIds(answer).map((id) => state.evidence.get(id)).filter((hit) => hit && !hit.bookPageLabel
+    && String(hit.contentType || "").toLowerCase() !== "application/pdf"
+    && hit.attachmentKey === cur.attachment.key && Number(hit.libraryID) === Number(cur.attachment.libraryID));
+  if (!hits.length) return;
+  try {
+    const view = NDR.domView(reader);
+    const parts = outlineEpubView(reader);
+    const mapping = parts && parts.view && (NV ? NV.unwrap(parts.view.pageMapping) : parts.view.pageMapping);
+    if (!view || view.kind !== "epub" || !mapping || !(Number(mapping.length) > 0) || typeof mapping.getPageLabel !== "function") return;
+    const ranges = await NDR.findPassages(view.roots, hits.map((hit) => hit.text || ""), signal);
+    hits.forEach((hit, i) => {
+      if (!ranges[i]) return;
+      try {
+        const label = mapping.getPageLabel(ranges[i]);
+        if (label != null && String(label).trim()) hit.bookPageLabel = String(label).trim();
+      } catch (e) {}
+    });
+  } catch (e) { try { Zotero.logError(e); } catch (x) {} }
+}
 function makeCite(kind, id, label) {
   const chip = el("button", "nd-cite"); chip.type = "button";
   if (kind === "e") {
     const hit = state.evidence && state.evidence.get(id);
-    const isPdf = hit && String(hit.contentType || "").toLowerCase() === "application/pdf";
-    const location = hit ? (isPdf && hit.pageLabel ? tf("citation.page", { page: hit.pageLabel }) : (hit.section ? "§ " + hit.section : t("source.label"))) : "";
+    const location = citationLocation(hit);
     // A passage of the open document needs no title: "p. 141" is enough.
     const own = hit && location && isCurrentDocument(hit);
     chip.textContent = hit ? (own ? location : (hit.title || t("citation.source")).slice(0, 24) + (location ? " · " + location : "")) : (label || t("citation.evidence"));
@@ -3867,8 +3909,7 @@ function openAuditModal(audit, evidence) {
     for (const id of claim.citationIds || []) {
       const hit = refs.get(id);
       if (!hit) continue;
-      const isPdf = String(hit.contentType || "").toLowerCase() === "application/pdf";
-      const where = isPdf && hit.pageLabel ? tf("citation.page", { page: hit.pageLabel }) : (hit.section ? "§ " + hit.section : t("source.label"));
+      const where = citationLocation(hit);
       const passage = el("button", "nd-audit-passage", (isCurrentDocument(hit) ? where : (hit.title || t("citation.source")) + " · " + where) + " — " + String(hit.text || "").slice(0, 240));
       passage.type = "button";
       passage.onclick = () => { close(); goToEvidence(hit); };
@@ -4243,7 +4284,10 @@ async function autoHighlight(range) {
     }
     const bounds = epub && scope ? epubSectionBounds(reader, scope.href, scope.nextHref) : null;
     let ranged;
+    // Chosen sections are read whole; only the whole document is sampled.
+    let wholeScope = false;
     if (epub) {
+      wholeScope = scopes.length > 0;
       if (scopes.length > 1) {
         ranged = scopes.map((item) => String(item.epubText || "").trim()).filter(Boolean).join("\n\n");
       } else {
@@ -4253,9 +4297,10 @@ async function autoHighlight(range) {
     } else {
       const raw = await getDocumentText();
       ranged = highlightRangeText(raw, range, attachment);
+      wholeScope = scopes.length > 0 && sectionScopedSource({ att: attachment }, raw, scopes).scoped;
     }
     if (range && range.kind === "page" && !ranged.trim()) { bodyEl.textContent = tf("hl.noPageText", { page: range.pageLabel || String(range.pageIndex + 1) }); return; }
-    const docInfo = NU ? NU.sampleDocText(ranged, DOC_CHAR_LIMIT) : { text: ranged };
+    const docInfo = NU && !wholeScope ? NU.sampleDocText(ranged, DOC_CHAR_LIMIT) : { text: ranged };
     if (!docInfo.text) { bodyEl.textContent = t("hl.noText"); return; }
     const note = range && range.kind === "page" ? HL_PAGE_NOTE : "";
     const passages = state.mode === "connected" ? await fetchHighlightsConnected(docInfo.text, signal) : await fetchHighlightsStandalone(docInfo.text, signal, note);
@@ -4370,8 +4415,9 @@ async function generateAssistant() {
         let raw = await getDocumentText();
         // The fallback context follows the same section scope as retrieval.
         const fallbackKey = (outlineState.doc && outlineState.doc.attachmentKey) || state.attachmentKey;
-        raw = sectionScopedText({ att: { key: fallbackKey } }, raw);
-        const sampled = NU ? NU.sampleDocText(raw, DOC_CHAR_LIMIT) : { text: raw, truncated: false };
+        const scopedRaw = sectionScopedSource({ att: { key: fallbackKey } }, raw);
+        raw = scopedRaw.text;
+        const sampled = NU && !scopedRaw.scoped ? NU.sampleDocText(raw, DOC_CHAR_LIMIT) : { text: raw, truncated: false };
         docInfo = { ...sampled, hits: [], method: "legacy" };
         setIndexStatus(t("evidence.plainFallback"), "warn");
         if (docInfo.truncated) addDocNote(docInfo);
@@ -4431,13 +4477,15 @@ async function generateAssistant() {
       display = validateAnswerCitations(display).text;
     }
     if (!display) bodyEl.textContent = ""; // clear the dots if nothing came back
+    await labelEpubCitations(display, controller.signal);
+    if (!isCurrentRun()) return;
     bodyEl.setAttribute("data-raw", display);
     renderRich(bodyEl, display);
     if (audit) renderEvidenceAudit(bodyEl, audit, [...state.evidence.values()]);
     if (actions) renderActionCards(bodyEl, actions);
     const storedEvidence = state.evidence ? [...state.evidence.values()].map((h) => ({
       id: h.id, libraryID: h.libraryID, groupID: h.groupID, itemKey: h.itemKey, attachmentKey: h.attachmentKey,
-      title: h.title, contentType: h.contentType, pageIndex: h.pageIndex, pageLabel: h.pageLabel, section: h.section,
+      title: h.title, contentType: h.contentType, pageIndex: h.pageIndex, pageLabel: h.pageLabel, bookPageLabel: h.bookPageLabel, section: h.section,
       start: h.start, end: h.end, text: h.text, score: h.score, retrieval: h.retrieval,
     })) : [];
     const storedAudit = audit && NS.compactAudit ? NS.compactAudit(audit) : audit;
@@ -9455,8 +9503,9 @@ async function generatePodcast() {
     const source = await podcastSource(doc, signal);
     if (signal.aborted) return;
     if (!source) throw new Error(t("pod.noText"));
-    const scoped = canScope ? sectionScopedText({ att: scopeDoc.att }, source.text, podcastState.scopes) : source.text;
-    const { text, truncated } = NU.sampleDocText(scoped, 52000);
+    // Chosen sections go to the model whole; only a whole document is sampled.
+    const scoped = canScope ? sectionScopedSource({ att: scopeDoc.att }, source.text, podcastState.scopes) : { text: source.text, scoped: false };
+    const { text, truncated } = scoped.scoped ? { text: scoped.text, truncated: false } : NU.sampleDocText(scoped.text, 52000);
     const prompt = NPod.messages({ title: doc.item.getDisplayTitle(), text, preset, hosts, lang });
     const raw = await completeText({ model, system: prompt.system, user: prompt.user, maxTokens: 3600, signal, schema: NPod.SCHEMA });
     if (signal.aborted) return;
@@ -10122,13 +10171,15 @@ async function generateQuizBlock(count, signal) {
   if (!text.trim()) throw new Error(t("pt.noText"));
   // The scope chosen for this study session (whole document, or one/several
   // sections) narrows the source: the questions only test that text.
-  text = sectionScopedText(doc, text, quizState.scopes);
+  // Chosen sections go whole into every batch; a whole document is taken in parts.
+  const scoped = sectionScopedSource(doc, text, quizState.scopes);
+  text = scoped.text;
   if (!text.trim()) throw new Error(t("ol.noText"));
-  const parts = NPT && NPT.planChunks ? NPT.planChunks(text.slice(0, 2600000)) : [text.slice(0, NQ.SOURCE_LIMIT)];
+  const parts = scoped.scoped ? [text] : NPT && NPT.planChunks ? NPT.planChunks(text.slice(0, 2600000)) : [text.slice(0, NQ.SOURCE_LIMIT)];
   const index = NQ.pickPart(parts.length, data.usage || {});
   const previous = data.questions.map((q) => q.question);
   const prefs = NS.getQuizPrefs();
-  const m = NQ.questionMessages(parts[index], { count, title: doc.title, authors: doc.authors, section: sectionScopeSummary(quizState.scopes), lang: prefs.lang === "auto" ? "" : prefs.lang, previous, part: parts.length > 1 ? { index: index + 1, total: parts.length } : null });
+  const m = NQ.questionMessages(parts[index], { count, title: doc.title, authors: doc.authors, section: sectionScopeSummary(quizState.scopes), lang: prefs.lang === "auto" ? "" : prefs.lang, previous, part: parts.length > 1 ? { index: index + 1, total: parts.length } : null, sourceLimit: scoped.scoped ? Infinity : 0 });
   const raw = await completeText({ model: quizTextModel(), system: m.system, user: m.user, maxTokens: 600 + count * 500, signal, schema: NQ.SCHEMA });
   const questions = NQ.normalizeQuestions(NQ.parseJson(raw), { previous }).slice(0, count);
   if (!questions.length) { logBadReply("exam", raw); throw new Error(t("qz.badQuestions")); }
@@ -11105,6 +11156,7 @@ async function runDefinitionExtract() {
   if (!conceptModel()) { f.status = t("pt.noTextModels"); renderConcepts(); return; }
   const doc = posterDocument();
   let text = f.fromText || "";
+  let wholeScope = false;
   if (!text && String(state.selection || "").trim() && f.quote && f.quote === String(state.selection).trim().slice(0, 4000)) text = state.selection;
   if (!text && doc) {
     // Which part of the document to read: the whole thing or some sections.
@@ -11113,17 +11165,19 @@ async function runDefinitionExtract() {
     if (!picked || cnState.form !== f) return;
     f.scopes = picked.whole ? [] : picked.scopes;
     try { text = String((await doc.att.attachmentText) || ""); } catch (e) {}
-    text = sectionScopedText(doc, text, f.scopes);
+    // Chosen sections are read whole; a whole document is searched in parts.
+    const scoped = sectionScopedSource(doc, text, f.scopes);
+    text = scoped.text; wholeScope = scoped.scoped;
   }
   if (!text.trim()) { f.status = doc ? t("pt.noText") : t("cn.noDocument"); renderConcepts(); return; }
-  if (text.length > NC.SOURCE_LIMIT) {
+  if (!wholeScope && text.length > NC.SOURCE_LIMIT) {
     const parts = NPT && NPT.planChunks ? NPT.planChunks(text.slice(0, 2600000)) : [text.slice(0, NC.SOURCE_LIMIT)];
     const key = NC.norm(f.concept);
     const score = (p) => { if (!key) return 0; const h = NC.norm(p); let n = 0, i = h.indexOf(key); while (i >= 0) { n++; i = h.indexOf(key, i + key.length); } return n; };
     text = parts.reduce((best, p) => (score(p) > score(best) ? p : best), parts[0]);
   }
   await runConceptAI("extract", "", async (signal) => {
-    const m = NC.extractMessages(text, { concept: f.concept, title: doc && !f.fromText ? doc.title : "", authors: doc && !f.fromText ? doc.authors : "", year: doc && !f.fromText ? doc.year : "" });
+    const m = NC.extractMessages(text, { sourceLimit: wholeScope ? Infinity : 0, concept: f.concept, title: doc && !f.fromText ? doc.title : "", authors: doc && !f.fromText ? doc.authors : "", year: doc && !f.fromText ? doc.year : "" });
     const raw = await completeText({ model: conceptModel(), system: m.system, user: m.user, maxTokens: 1200, signal, schema: NC.EXTRACT_SCHEMA });
     const v = NC.normalizeExtract(NC.parseJson(raw));
     if (cnState.form !== f) return;
@@ -12573,8 +12627,7 @@ function sectionScopedIndexes(indexes, scopeArg) {
       if (String(index.attachmentKey) !== attachment) return index;
       const chunks = (index.chunks || []).filter((chunk) => withText.some((scope) => chunkInSection(scope, chunk.text)));
       if (!chunks.length) return index;
-      const totalChars = chunks.reduce((sum, chunk) => sum + String(chunk.text || "").length, 0);
-      return Object.assign({}, index, { chunks, totalChars });
+      return sectionScopedIndex(index, chunks);
     });
   }
   // Adjacent or overlapping sections become one page range; gaps are kept out.
@@ -12596,21 +12649,35 @@ function sectionScopedIndexes(indexes, scopeArg) {
     if (String(index.attachmentKey) !== attachment) return index;
     const chunks = (index.chunks || []).filter((chunk) => inside(Number(chunk.pageIndex)));
     const pages = (index.pages || []).filter((page) => inside(Number(page.pageIndex)));
-    const totalChars = chunks.reduce((sum, chunk) => sum + String(chunk.text || "").length, 0);
-    return Object.assign({}, index, { chunks, pages, totalChars });
+    return sectionScopedIndex(index, chunks, { pages });
   });
 }
+// The index of a document cut to the chosen sections: its size is recounted (the
+// whole book's estimate would make a chapter look too big to send whole) and it is
+// marked, so the chat sends every chosen section rather than a search of them.
+function sectionScopedIndex(index, chunks, extra) {
+  const totalChars = chunks.reduce((sum, chunk) => sum + String(chunk.text || "").length, 0);
+  const estimatedTokens = chunks.reduce((sum, chunk) => sum + (Number(chunk.estimatedTokens)
+    || (typeof NE !== "undefined" && NE && NE.estimateTokens ? NE.estimateTokens(chunk.text) : Math.ceil(String(chunk.text || "").length / 4))), 0);
+  return Object.assign({}, index, extra || {}, { chunks, totalChars, estimatedTokens, sectionScoped: true });
+}
 function sectionScopedText(doc, text, scopeArg) {
+  return sectionScopedSource(doc, text, scopeArg).text;
+}
+// The text of the chosen sections, and whether the sections did narrow it. What the
+// user picked section by section goes to the model whole: tools only sample or cut
+// a document when no section was chosen.
+function sectionScopedSource(doc, text, scopeArg) {
   const scopes = scopeList(scopeArg !== undefined ? scopeArg : activeSectionScopes())
     .filter((scope) => doc && doc.att && String(doc.att.key) === String(scope.attachmentKey));
-  if (!scopes.length) return text;
+  if (!scopes.length) return { text, scoped: false };
   if (scopes.every((scope) => scope.kind === "epub")) {
-    if (scopes.length === 1) return scopes[0].epubText || text;
+    if (scopes.length === 1) return scopes[0].epubText ? { text: scopes[0].epubText, scoped: true } : { text, scoped: false };
     const texts = scopes.map((scope) => String(scope.epubText || "").trim()).filter(Boolean);
-    return texts.length ? texts.join("\n\n") : "";
+    return { text: texts.length ? texts.join("\n\n") : "", scoped: true };
   }
   const parts = String(text || "").split("\f");
-  if (parts.length <= 1) return text;
+  if (parts.length <= 1) return { text, scoped: false };
   const ranges = scopes.filter((scope) => scope.kind !== "epub").map((scope) => [scope.startPage, Number.isFinite(Number(scope.textEndPage)) ? Number(scope.textEndPage) : scope.endPage]);
   ranges.sort((a, b) => a[0] - b[0]);
   const merged = [];
@@ -12619,7 +12686,7 @@ function sectionScopedText(doc, text, scopeArg) {
     if (last && range[0] <= last[1] + 1) last[1] = Math.max(last[1], range[1]);
     else merged.push([range[0], range[1]]);
   }
-  return merged.flatMap(([from, to]) => parts.slice(from, to + 1)).join("\f");
+  return { text: merged.flatMap(([from, to]) => parts.slice(from, to + 1)).join("\f"), scoped: true };
 }
 // A scope ready to use: an EPUB section carries its own text.
 function outlineScopeWithText(entry) {

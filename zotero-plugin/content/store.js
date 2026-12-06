@@ -547,6 +547,7 @@
             contentType: String(hit && hit.contentType || "").slice(0, 120),
             pageIndex: Number(hit && hit.pageIndex) || 0,
             pageLabel: String(hit && hit.pageLabel || "").slice(0, 80),
+            bookPageLabel: String(hit && hit.bookPageLabel || "").slice(0, 80),
             section: String(hit && hit.section || "").slice(0, 500),
             text: String(hit && hit.text || "").slice(0, 2000),
           })),

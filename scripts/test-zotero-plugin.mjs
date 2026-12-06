@@ -5865,7 +5865,7 @@ test('outline: a section is a real scope for chat, summary, study, listening and
   assert.match(js, /function sectionScopedIndexes\(indexes, scopeArg\)/);
   assert.match(js, /function sectionScopedText\(doc, text, scopeArg\)/);
   // Study: the questions only see the section and say so in the prompt.
-  assert.match(js, /text = sectionScopedText\(doc, text, quizState\.scopes\);/);
+  assert.match(js, /const scoped = sectionScopedSource\(doc, text, quizState\.scopes\);/);
   assert.match(js, /section: sectionScopeSummary\(quizState\.scopes\)/);
   assert.match(js, /const picked = await chooseSectionScopes\(\{ title: t\("qz\.scopeTitle"\)/, 'Study asks for its scope');
   assert.match(quiz, /The text is the section/);
@@ -6697,4 +6697,119 @@ test('speed sliders draw their own track: no platform box behind them in light o
   const js = readSource('zotero-plugin/content/sidebar.js');
   assert.match(js, /\.nd-rp-range\{-moz-appearance:none;appearance:none;[^}]*background:transparent;/, 'the reader balloon slider too');
   assert.match(js, /\.nd-rp-range::-moz-range-thumb\{[^}]*background:var\(--bg\)/);
+});
+
+
+// ─────────────────────────────────────────── chosen sections reach the model whole
+function scopeSandbox(js, state) {
+  const sandbox = vm.createContext({ state });
+  vm.runInContext(
+    'const scopeList = (value) => !value ? [] : Array.isArray(value) ? value.filter(Boolean) : Array.isArray(value.scopes) ? value.scopes.filter(Boolean) : [value];'
+    + 'const activeSectionScopes = () => (Array.isArray(state.sectionScopes) && state.sectionScopes.length) ? state.sectionScopes : (state.sectionScope ? [state.sectionScope] : []);'
+    + sliceFn(js, 'function squashText(', 'function renderSectionScope(')
+    + sliceFn(js, 'function sectionScopedIndexes(', 'function outlineSetScope(')
+    + 'this.sectionScopedIndexes = sectionScopedIndexes; this.sectionScopedSource = sectionScopedSource;', sandbox);
+  return sandbox;
+}
+test('section scope: the scoped index is recounted and marked, so the whole book no longer looks too big', () => {
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  const state = {};
+  const sandbox = scopeSandbox(js, state);
+  const chunk = (pageIndex, text, estimatedTokens) => ({ pageIndex, text, estimatedTokens });
+  // A book of 400 pages: its estimate is the whole book's.
+  const book = { attachmentKey: 'PDF', estimatedTokens: 400000, totalChars: 1600000,
+    chunks: Array.from({ length: 400 }, (_, i) => chunk(i, 'page ' + i, 1000)), pages: Array.from({ length: 400 }, (_, i) => ({ pageIndex: i })) };
+  // Five sections of one chapter, two of them apart from the others.
+  state.sectionScopes = [
+    { kind: 'pages', attachmentKey: 'PDF', startPage: 10, endPage: 14, textEndPage: 15 },
+    { kind: 'pages', attachmentKey: 'PDF', startPage: 15, endPage: 19, textEndPage: 20 },
+    { kind: 'pages', attachmentKey: 'PDF', startPage: 40, endPage: 41, textEndPage: 41 },
+  ];
+  const [scoped] = sandbox.sectionScopedIndexes([book]);
+  assert.equal(scoped.sectionScoped, true);
+  assert.deepEqual(scoped.chunks.map((c) => c.pageIndex), [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 40, 41]);
+  assert.equal(scoped.estimatedTokens, 13000, 'the size of the chosen sections, not of the book');
+  assert.equal(book.estimatedTokens, 400000, 'the cached index is not touched');
+  assert.equal(sandbox.sectionScopedIndexes([book], []).at(0), book, 'no sections: nothing is marked');
+  // EPUB sections, matched by their text.
+  const epub = { attachmentKey: 'EPUB', estimatedTokens: 90000, chunks: [
+    chunk(0, 'The preface tells a different story from the one in the chapter.', 0),
+    chunk(0, 'La Pascua de España fue el nombre que se dio a la victoria en Madrid.', 0),
+  ], pages: [{ pageIndex: 0 }] };
+  state.sectionScopes = [{ kind: 'epub', attachmentKey: 'EPUB', epubText: 'Título\n\nLa Pascua de España fue el nombre que se dio a la victoria en Madrid. Y siguió.' }];
+  const [epubScoped] = sandbox.sectionScopedIndexes([epub]);
+  assert.equal(epubScoped.sectionScoped, true);
+  assert.equal(epubScoped.chunks.length, 1);
+  assert.ok(epubScoped.estimatedTokens > 0 && epubScoped.estimatedTokens < 100, 'estimated from the text when a chunk has no estimate');
+});
+
+test('section scope: sectionScopedSource says whether the sections narrowed the text', () => {
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  const state = {};
+  const sandbox = scopeSandbox(js, state);
+  const pdf = { att: { key: 'PDF' } };
+  state.sectionScopes = [{ kind: 'pages', attachmentKey: 'PDF', startPage: 1, endPage: 1, textEndPage: 1 }, { kind: 'pages', attachmentKey: 'PDF', startPage: 3, endPage: 3 }];
+  assert.deepEqual({ ...sandbox.sectionScopedSource(pdf, 'p0\fp1\fp2\fp3') }, { text: 'p1\fp3', scoped: true });
+  assert.deepEqual({ ...sandbox.sectionScopedSource(pdf, 'no page breaks') }, { text: 'no page breaks', scoped: false }, 'unpaged text is not a scope');
+  assert.deepEqual({ ...sandbox.sectionScopedSource({ att: { key: 'OTHER' } }, 'p0\fp1') }, { text: 'p0\fp1', scoped: false }, 'another document');
+  state.sectionScopes = [{ kind: 'epub', attachmentKey: 'EPUB', epubText: 'one' }, { kind: 'epub', attachmentKey: 'EPUB', epubText: 'two' }];
+  assert.deepEqual({ ...sandbox.sectionScopedSource({ att: { key: 'EPUB' } }, 'book') }, { text: 'one\n\ntwo', scoped: true });
+  state.sectionScopes = [{ kind: 'epub', attachmentKey: 'EPUB', epubText: '' }];
+  assert.deepEqual({ ...sandbox.sectionScopedSource({ att: { key: 'EPUB' } }, 'book') }, { text: 'book', scoped: false }, 'no text read from the book');
+});
+
+test('section scope: chat sends every chosen section whole, with no budget and no search', () => {
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  const body = sliceFn(js, 'async function prepareEvidence(', 'async function runVisualExtraction(');
+  assert.match(body, /const sectionIndexes = indexes\.filter\(\(index\) => index && index\.sectionScoped\);/);
+  assert.match(body, /if \(sectionsChosen\) indexes = sectionIndexes;/, 'only the scoped document');
+  assert.match(body, /const strategy = sectionsChosen \|\| singleDocFits \? "full"/, 'never a retrieval of chosen sections');
+  assert.match(body, /const limits = sectionsChosen \? \{ maxChars: Infinity, maxTokens: Infinity \}/);
+  assert.match(body, /const full = NE\.fullEvidencePrompt\(indexes, limits\);/);
+  // The full prompt keeps every chunk when nothing caps it.
+  const { NodusEvidence: E } = loadModule('evidence.js');
+  const chunks = Array.from({ length: 300 }, (_, i) => ({ id: 'c' + i, libraryID: 1, attachmentKey: 'PDF', contentType: 'application/pdf', pageIndex: i, pageLabel: String(i + 1), text: 'Sentence of section text number ' + i + '. '.repeat(80) }));
+  const full = E.fullEvidencePrompt([{ attachmentKey: 'PDF', chunks }], { maxChars: Infinity, maxTokens: Infinity });
+  assert.equal(full.truncated, false);
+  assert.equal(full.hits.length, 300);
+  assert.ok(full.text.includes('number 299'), 'the last section is there');
+  // The plain-text fallback is not sampled either when sections are chosen.
+  assert.match(js, /const sampled = NU && !scopedRaw\.scoped \? NU\.sampleDocText\(raw, DOC_CHAR_LIMIT\)/);
+});
+
+test('section scope: podcast, auto-highlight, Study and Concepts read chosen sections whole', () => {
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  assert.match(js, /const \{ text, truncated \} = scoped\.scoped \? \{ text: scoped\.text, truncated: false \} : NU\.sampleDocText\(scoped\.text, 52000\);/, 'podcast');
+  assert.match(js, /const docInfo = NU && !wholeScope \? NU\.sampleDocText\(ranged, DOC_CHAR_LIMIT\)/, 'auto-highlight');
+  assert.match(js, /wholeScope = scopes\.length > 0 && sectionScopedSource\(\{ att: attachment \}, raw, scopes\)\.scoped;/);
+  assert.match(js, /const parts = scoped\.scoped \? \[text\] :/, 'Study: one part, the whole scope');
+  assert.match(js, /sourceLimit: scoped\.scoped \? Infinity : 0 \}\);/);
+  assert.match(js, /if \(!wholeScope && text\.length > NC\.SOURCE_LIMIT\)/, 'Concepts');
+  assert.match(js, /NC\.extractMessages\(text, \{ sourceLimit: wholeScope \? Infinity : 0,/);
+  const { NodusQuiz: Q } = loadModule('quiz.js');
+  const long = 'x'.repeat(Q.SOURCE_LIMIT + 5000) + 'END';
+  assert.ok(!Q.questionMessages(long, { count: 3 }).user.includes('END'), 'a whole document is still bounded');
+  assert.ok(Q.questionMessages(long, { count: 3, sourceLimit: Infinity }).user.includes('END'), 'chosen sections are not');
+  const { NodusConcepts: C } = loadModule('concepts.js');
+  assert.ok(!C.extractMessages(long, {}).user.includes('END'));
+  assert.ok(C.extractMessages(long, { sourceLimit: Infinity }).user.includes('END'));
+});
+
+test('EPUB citations: the cited passages take the page the reader shows, found in one pass', async () => {
+  const win = domReaderWindow('<section id="a"><p>The first chapter opens with the entry of the troops into the capital city.</p></section>'
+    + '<section id="b"><p>Easter of Spain was the name given to the victory in the press of the time.</p><p>Peace, that immense task, followed.</p></section>');
+  const R = win.NodusDomReader;
+  const roots = [win.document.getElementById('a'), win.document.getElementById('b')];
+  const ranges = await R.findPassages(roots, ['Easter of Spain was the name given to the victory', 'the entry of the troops into the capital city', 'nothing like this anywhere in the book']);
+  assert.equal(ranges[0].startContainer.parentNode.closest('section').id, 'b');
+  assert.ok(ranges[0].toString().startsWith('Easter of Spain'));
+  assert.equal(ranges[1].startContainer.parentNode.closest('section').id, 'a');
+  assert.equal(ranges[2], null);
+  assert.ok(R.findPassage(roots, 'Peace, that immense task, followed.').toString().startsWith('Peace, that immense task'), 'one passage still works');
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  assert.match(js, /if \(hit\.bookPageLabel\) return tf\("citation\.page", \{ page: hit\.bookPageLabel \}\);/);
+  assert.match(js, /const label = mapping\.getPageLabel\(ranges\[i\]\);/);
+  assert.match(js, /await labelEpubCitations\(display, controller\.signal\);\n {4}if \(!isCurrentRun\(\)\) return;\n {4}bodyEl\.setAttribute\("data-raw", display\);/, 'before the answer is drawn');
+  assert.match(js, /pageLabel: h\.pageLabel, bookPageLabel: h\.bookPageLabel,/, 'kept with the conversation');
+  assert.match(readSource('zotero-plugin/content/store.js'), /bookPageLabel: String\(hit && hit\.bookPageLabel \|\| ""\)\.slice\(0, 80\),/);
 });
