@@ -15,5 +15,5 @@ node scripts/smoke-zotero-xpi.mjs --readme-shots --shots-dir /tmp/nodus-readme-s
 The captures come out at twice the window size. The ones used here were scaled
 to 1600 pixels wide (`sips -Z 1600 <file>` on macOS).
 
-`readme-banner.png` is a layout of two of these captures with the plugin's name
-and features, rendered as an HTML page at 1774 × 887 pixels.
+`readme-banner.jpg` is the project's banner artwork, 1774 × 887 pixels. It isn't
+a capture and the smoke doesn't produce it.

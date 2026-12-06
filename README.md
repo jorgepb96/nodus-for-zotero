@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/screenshots/readme-banner.png" alt="Nodus for Zotero: the Nodus N next to the Zotero reader with highlights, Smart Citations and the Nodus sidebar, and a Research Canvas behind it. The Swiss Army knife for Zotero. Chat with citations, offline voices, Smart Citations, translation, Research Canvas and study. Free and open source, for Zotero 9, 10 and 11.">
+  <img src="docs/screenshots/readme-banner.jpg" alt="Nodus for Zotero, the research toolkit for Zotero: a pocket knife with a highlighter, a voice, linked notes and translation, next to the Nodus N. Annotate, listen, translate, cite.">
 </p>
 
 <p align="center">
