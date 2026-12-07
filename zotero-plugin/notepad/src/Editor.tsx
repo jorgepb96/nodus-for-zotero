@@ -140,22 +140,62 @@ export const Editor = forwardRef<EditorHandle, EditorProps>((props, ref) => {
 
   const SelectionToolbar = useMemo(() => function NotepadSelectionToolbar() {
     const [more, setMore] = useState(false);
+    const [morePlace, setMorePlace] = useState<'above' | 'below'>('below');
+    const moreRef = useRef<HTMLButtonElement>(null);
+    const morePanel = useRef<HTMLDivElement>(null);
     const advanced = new Set(['strikeStyleButton', 'textAlignLeftButton', 'textAlignCenterButton', 'textAlignRightButton', 'nestBlockButton', 'unnestBlockButton', 'fileDeleteButton', 'fileReplaceButton', 'fileRenameButton']);
     const items = getFormattingToolbarItems().map(item => item.key === 'fileDownloadButton' ? <EditorFileDownloadButton key={item.key} /> : item);
     const toggle = (style: 'subscript' | 'superscript') => { const active = editor.getActiveStyles() as Record<string, unknown>; editor.toggleStyles({ [style]: true } as never); if (style === 'subscript' && active.superscript) editor.removeStyles({ superscript: true } as never); if (style === 'superscript' && active.subscript) editor.removeStyles({ subscript: true } as never); };
     const button = (key: string, label: string, icon: React.ReactNode, run: () => void) => <button key={key} type="button" className="bn-button zs-tb-btn" title={label} aria-label={label} onMouseDown={event => event.preventDefault()} onClick={run}>{icon}</button>;
+    // The advanced controls live in their own horizontal bubble. Place it on the
+    // side of the main bar that faces away from the text, so it never covers the
+    // selection, and flip it when the viewport leaves no room there.
+    const toggleMore = () => {
+      if (more) { setMore(false); return; }
+      const bar = moreRef.current?.closest<HTMLElement>('.bn-formatting-toolbar');
+      const rect = bar?.getBoundingClientRect();
+      let place: 'above' | 'below' = 'below';
+      if (rect) {
+        let selectionRect: DOMRect | null = null;
+        try {
+          const selection = window.getSelection();
+          selectionRect = selection && selection.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : null;
+        } catch { /* no selection */ }
+        place = selectionRect && rect.bottom <= selectionRect.top + 1 ? 'above' : 'below';
+        const room = place === 'above' ? rect.top : window.innerHeight - rect.bottom;
+        const other = place === 'above' ? window.innerHeight - rect.bottom : rect.top;
+        if (room < 52 && other > room) place = place === 'above' ? 'below' : 'above';
+      }
+      setMorePlace(place);
+      setMore(true);
+    };
+    useEffect(() => {
+      if (!more) return undefined;
+      const close = (event: Event) => {
+        const target = event.target;
+        if (target instanceof Node && (morePanel.current?.contains(target) || moreRef.current?.contains(target))) return;
+        setMore(false);
+      };
+      const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setMore(false); };
+      document.addEventListener('pointerdown', close, true);
+      document.addEventListener('keydown', escape, true);
+      return () => {
+        document.removeEventListener('pointerdown', close, true);
+        document.removeEventListener('keydown', escape, true);
+      };
+    }, [more]);
     return <FormattingToolbar>
       {items.filter(item => !advanced.has(String(item.key)))}
       {button('cite', tr('tool.cite'), <Icon name="quote" size={16} />, () => callbacks.current.onCite())}
       {academic.footnotes && button('fn', tr('tool.footnote'), <Icon name="footnote" size={16} />, () => callbacks.current.onFootnote(undefined, 'footnote'))}
       {academic.comments && callbacks.current.onComment && button('cmt', tr('cmt.add'), <Icon name="comment" size={16} />, () => callbacks.current.onComment?.())}
-      {button('more', tr('act.more'), <Icon name="more" size={16} />, () => setMore(open => !open))}
-      {more && <span className="zs-tb-more" onMouseDown={event => event.preventDefault()}>
+      <button ref={moreRef} key="more" type="button" className="bn-button zs-tb-btn" title={tr('tool.moreFormat')} aria-label={tr('tool.moreFormat')} aria-expanded={more} onMouseDown={event => event.preventDefault()} onClick={toggleMore}><Icon name="more" size={16} /></button>
+      {more && <div ref={morePanel} className="zs-tb-more" data-place={morePlace} role="toolbar" aria-label={tr('tool.moreFormat')} aria-orientation="horizontal" onMouseDown={event => event.preventDefault()} onClick={event => { if ((event.target as Element).closest?.('button')) setMore(false); }}>
         {items.filter(item => advanced.has(String(item.key)))}
         {button('sub', tr('tool.subscript'), <span className="zs-tb-glyph">x<sub>2</sub></span>, () => toggle('subscript'))}
         {button('sup', tr('tool.superscript'), <span className="zs-tb-glyph">x<sup>2</sup></span>, () => toggle('superscript'))}
-        {button('fx', tr('tool.formula'), <span className="zs-tb-glyph">ƒx</span>, () => { editor.insertInlineContent([{ type: 'nodusFormula', props: { formula: editor.getSelectedText() || 'x^2' } }] as never); setMore(false); })}
-      </span>}
+        {button('fx', tr('tool.formula'), <span className="zs-tb-glyph">ƒx</span>, () => editor.insertInlineContent([{ type: 'nodusFormula', props: { formula: editor.getSelectedText() || 'x^2' } }] as never))}
+      </div>}
     </FormattingToolbar>;
   }, [editor, academic.footnotes, academic.comments]);
 

@@ -8,7 +8,7 @@
 // image attributes must come back byte for byte.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -366,6 +366,22 @@ test('imports: Markdown, HTML, plain text and Notepad JSON become blocks; anythi
   assert.equal(json.citationItems.length, 1);
   assert.throws(() => imp.parseImport('other.json', '{"blocks":[]}'));
   assert.throws(() => imp.parseImport('slides.pptx', 'x'));
+});
+
+test('selection toolbar: one compact height for every button and a separate horizontal advanced bubble', () => {
+  const editor = readFileSync(path.join(repoRoot, 'zotero-plugin/notepad/src/Editor.tsx'), 'utf8');
+  const css = readFileSync(path.join(repoRoot, 'zotero-plugin/notepad/src/notepad.css'), 'utf8');
+  assert.match(editor, /const \[morePlace, setMorePlace\] = useState<'above' \| 'below'>\('below'\);/);
+  assert.match(editor, /className="zs-tb-more" data-place=\{morePlace\} role="toolbar" aria-label=\{tr\('tool\.moreFormat'\)\} aria-orientation="horizontal"/);
+  assert.match(editor, /place = selectionRect && rect\.bottom <= selectionRect\.top \+ 1 \? 'above' : 'below';/, 'the second bubble opens away from the selected text');
+  assert.match(editor, /if \(room < 52 && other > room\) place = place === 'above' \? 'below' : 'above';/, 'it flips when the viewport has no room');
+  assert.match(editor, /document\.addEventListener\('pointerdown', close, true\);/, 'clicking outside closes it');
+  assert.match(editor, /document\.addEventListener\('keydown', escape, true\);/, 'Escape closes it');
+  assert.match(css, /\.bn-toolbar\.bn-formatting-toolbar \.bn-ak-button,\s*\.bn-toolbar\.bn-formatting-toolbar \.zs-tb-btn \{[^}]*height: 28px; min-height: 28px;/, 'native and custom buttons share one height');
+  assert.match(css, /\.bn-toolbar\.bn-formatting-toolbar button:is\(:hover, \[data-selected\], \[aria-pressed="true"\], \[aria-expanded="true"\]\)/);
+  assert.match(css, /\.zs-tb-more \{[^}]*display: flex; align-items: center; gap: 2px;/, 'advanced controls sit in one horizontal row');
+  assert.match(css, /\.zs-tb-more\[data-place="above"\] \{ bottom: calc\(100% \+ 6px\);/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.zs-tb-more \{ animation: none; \} \}/);
 });
 
 test('the Notepad sources typecheck (they are outside the app build)', () => {
