@@ -17,7 +17,7 @@ import { IconButton, useToast } from './ui';
 
 type ModelRef = { provider: string; model: string };
 type Proposal = { range: { from: number; to: number }; original: string; text: string; done: boolean };
-const STYLE_ICONS: Record<WritingStyleId, string> = { formal: 'pencil', academic: 'book', simplify: 'bulb' };
+const STYLE_ICONS: Record<WritingStyleId, string> = { formal: 'pencil', academic: 'book', simplify: 'bulb', complete: 'plus' };
 const modelKey = (model: ModelRef | null | undefined) => model ? `${model.provider}::${model.model}` : '';
 const parseModel = (value: unknown): ModelRef | null => {
   const text = String(value || '');

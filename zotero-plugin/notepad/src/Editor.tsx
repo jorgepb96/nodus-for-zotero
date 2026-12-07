@@ -23,6 +23,8 @@ import { schema, RenderContext, type RenderInfo, type NotepadEditor } from './sc
 import { Icon } from './shim/ui';
 import { activeLang, tr } from './strings';
 import { resolveImageUrl } from './images';
+import { runAi, writingStyleChoice } from './ai';
+import { useToast } from './ui';
 
 const AiReviewExtension = createExtension(({ options }: ExtensionOptions<{ getReview: () => EditorReview | null | undefined }>) => ({ key: 'nodusAiReview', prosemirrorPlugins: [createEditorReviewPlugin(options.getReview)] }));
 type Partial_ = PartialBlock<typeof schema.blockSchema, typeof schema.inlineContentSchema, typeof schema.styleSchema>;
@@ -108,6 +110,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>((props, ref) => {
   }, [docKey]) as unknown as NotepadEditor;
   const root = useRef<HTMLDivElement>(null);
   const insertController = useRef<EditorInsertHandle>(null);
+  const handleRef = useRef<EditorHandle | null>(null);
 
   /** BlockNote drops props it has no schema for (indentation kept by noteHtml, quote layout); keep them. */
   const read = useCallback((): NativeBlock[] => {
@@ -141,8 +144,17 @@ export const Editor = forwardRef<EditorHandle, EditorProps>((props, ref) => {
   const SelectionToolbar = useMemo(() => function NotepadSelectionToolbar() {
     const [more, setMore] = useState(false);
     const [morePlace, setMorePlace] = useState<'above' | 'below'>('below');
+    const [polishing, setPolishing] = useState(false);
     const moreRef = useRef<HTMLButtonElement>(null);
     const morePanel = useRef<HTMLDivElement>(null);
+    const polishAbort = useRef<AbortController | null>(null);
+    const toast = useToast();
+    useEffect(() => () => {
+      if (!polishAbort.current) return;
+      polishAbort.current.abort();
+      polishAbort.current = null;
+      handleRef.current?.setReview(null);
+    }, []);
     const advanced = new Set(['strikeStyleButton', 'textAlignLeftButton', 'textAlignCenterButton', 'textAlignRightButton', 'nestBlockButton', 'unnestBlockButton', 'fileDeleteButton', 'fileReplaceButton', 'fileRenameButton']);
     const items = getFormattingToolbarItems().map(item => item.key === 'fileDownloadButton' ? <EditorFileDownloadButton key={item.key} /> : item);
     const toggle = (style: 'subscript' | 'superscript') => { const active = editor.getActiveStyles() as Record<string, unknown>; editor.toggleStyles({ [style]: true } as never); if (style === 'subscript' && active.superscript) editor.removeStyles({ superscript: true } as never); if (style === 'superscript' && active.subscript) editor.removeStyles({ subscript: true } as never); };
@@ -184,11 +196,57 @@ export const Editor = forwardRef<EditorHandle, EditorProps>((props, ref) => {
         document.removeEventListener('keydown', escape, true);
       };
     }, [more]);
+    // Improve only the selected text. The style and model come from the header
+    // menu; the proposal streams in place as a diff and is applied in one undo step.
+    const polish = async () => {
+      const handle = handleRef.current;
+      const current = handle?.selection();
+      if (!handle || !current || !current.text.trim()) { toast(tr('ai.selectFirst')); return; }
+      if (current.protectedContent) { toast(tr('ai.protected')); return; }
+      const choice = writingStyleChoice();
+      if (!choice.model) { toast(tr('ai.noModel')); return; }
+      polishAbort.current?.abort();
+      const controller = new AbortController(); polishAbort.current = controller;
+      const range = { from: current.from, to: current.to };
+      const original = current.text;
+      setPolishing(true);
+      try {
+        const result = await runAi('style', original, {
+          model: choice.model, styleId: choice.styleId, signal: controller.signal,
+          onDelta: text => {
+            if (controller.signal.aborted) return;
+            const now = handle.selection();
+            if (!now || now.from !== range.from || now.to !== range.to) {
+              controller.abort();
+              handle.setReview(null);
+              return;
+            }
+            handle.setReview({ range, original, proposed: text, complete: false });
+          },
+        });
+        if (controller.signal.aborted) return;
+        const now = handle.selection();
+        if (!now || now.from !== range.from || now.to !== range.to) { handle.setReview(null); return; }
+        if (!result.trim()) { handle.setReview(null); toast(tr('ai.empty')); return; }
+        handle.setReview(null);
+        handle.replaceRange(range, result);
+        toast(tr('ai.applied'), { label: tr('act.undo'), run: () => handleRef.current?.undo() });
+      } catch (cause) {
+        handle.setReview(null);
+        if (!controller.signal.aborted) {
+          const message = String((cause as Error)?.message ?? cause);
+          toast(message === 'no-model' ? tr('ai.noModel') : message === tr('ai.protected') ? tr('ai.protected') : tr('ai.failed', { error: message }));
+        }
+      } finally {
+        if (polishAbort.current === controller) { polishAbort.current = null; setPolishing(false); }
+      }
+    };
     return <FormattingToolbar>
       {items.filter(item => !advanced.has(String(item.key)))}
       {button('cite', tr('tool.cite'), <Icon name="quote" size={16} />, () => callbacks.current.onCite())}
       {academic.footnotes && button('fn', tr('tool.footnote'), <Icon name="footnote" size={16} />, () => callbacks.current.onFootnote(undefined, 'footnote'))}
       {academic.comments && callbacks.current.onComment && button('cmt', tr('cmt.add'), <Icon name="comment" size={16} />, () => callbacks.current.onComment?.())}
+      <button key="polish" type="button" className={`bn-button zs-tb-btn zs-tb-polish${polishing ? ' zs-tb-polish--busy' : ''}`} title={polishing ? tr('ai.working') : tr('styleAi.title')} aria-label={polishing ? tr('ai.working') : tr('styleAi.title')} aria-busy={polishing} disabled={polishing} onMouseDown={event => event.preventDefault()} onClick={() => void polish()}><Icon name="sparkles" size={16} /></button>
       <button ref={moreRef} key="more" type="button" className="bn-button zs-tb-btn" title={tr('tool.moreFormat')} aria-label={tr('tool.moreFormat')} aria-expanded={more} onMouseDown={event => event.preventDefault()} onClick={toggleMore}><Icon name="more" size={16} /></button>
       {more && <div ref={morePanel} className="zs-tb-more" data-place={morePlace} role="toolbar" aria-label={tr('tool.moreFormat')} aria-orientation="horizontal" onMouseDown={event => event.preventDefault()} onClick={event => { if ((event.target as Element).closest?.('button')) setMore(false); }}>
         {items.filter(item => advanced.has(String(item.key)))}
@@ -204,129 +262,134 @@ export const Editor = forwardRef<EditorHandle, EditorProps>((props, ref) => {
     content?.setAttribute('spellcheck', 'true');
     content?.setAttribute('aria-label', tr('mode.editor'));
   }, [editor]);
+  useEffect(() => () => { handleRef.current = null; }, []);
 
-  useImperativeHandle(ref, () => ({
-    getBlocks: read,
-    editor: () => editor,
-    replaceAll(blocks, options = {}) {
-      editor.transact(tr => { if (options.history === false) tr.setMeta('addToHistory', false); else closeHistory(tr); });
-      blocks.forEach(function visit(block) { originals.set(block.id, block); (block.children ?? []).forEach(visit); });
-      editor.replaceBlocks(editor.document, (blocks.length ? blocks : [{ type: 'paragraph' }]) as never);
-      if (options.history === false) editor.transact(tr => { tr.setMeta('addToHistory', false); });
-    },
-    insertBlocks(blocks) {
-      if (!blocks.length) return;
-      blocks.forEach(function visit(block) { originals.set(block.id, block); (block.children ?? []).forEach(visit); });
-      const doc = editor.document;
-      const cursor = placed.current ? editor.getTextCursorPosition().block : doc[doc.length - 1];
-      const empty = cursor.type === 'paragraph' && Array.isArray(cursor.content) && cursor.content.length === 0;
-      editor.transact(tr => closeHistory(tr));
-      if (empty) editor.replaceBlocks([cursor], blocks as never);
-      else editor.insertBlocks(blocks as never, cursor, 'after');
-      const last = blocks[blocks.length - 1];
-      try { editor.setTextCursorPosition(last.id, 'end'); } catch { /* not a text block */ }
-      editor.focus(); notifyHistory();
-    },
-    insertInline(content) {
-      editor.transact(tr => {
-        closeHistory(tr);
-        const before = tr.selection.$from.nodeBefore;
-        const needsSpace = before && !(before.isText && /\s$/.test(before.text ?? ''));
-        if (needsSpace && content[0]?.type !== 'text') editor.insertInlineContent([{ type: 'text', text: ' ', styles: {} }, ...content] as never);
-        else editor.insertInlineContent(content as never);
-      });
-      editor.focus(); notifyHistory();
-    },
-    inlineTarget() {
-      if (!placed.current) return false;
-      try { return editor.getTextCursorPosition().block.type === 'paragraph'; } catch { return false; }
-    },
-    focus() { editor.focus(); },
-    selection() {
-      const state = editor.prosemirrorState;
-      const { from, to } = state.selection;
-      let anchorBlock: string | undefined;
-      try { anchorBlock = editor.getTextCursorPosition().block.id; } catch { /* no text cursor */ }
-      return { anchorBlock, from, to, text: reviewTextMap(state.doc, { from, to }).text, protectedContent: protectedBetween(editor, from, to) };
-    },
-    restoreSelection(selection) {
-      if (!selection) return;
-      const size = editor.prosemirrorState.doc.content.size;
-      if (selection.from > size || selection.to > size) return;
-      try { editor.transact(tr => { tr.setSelection(TextSelection.create(tr.doc, selection.from, selection.to)); tr.setMeta('addToHistory', false); }); } catch { /* not a text position any more */ }
-    },
-    scrollRatio() {
-      const scroller = root.current?.closest<HTMLElement>('.zs-scroll');
-      return scroller && scroller.scrollHeight > scroller.clientHeight ? scroller.scrollTop / (scroller.scrollHeight - scroller.clientHeight) : 0;
-    },
-    setScrollRatio(ratio) {
-      const scroller = root.current?.closest<HTMLElement>('.zs-scroll');
-      if (scroller) requestAnimationFrame(() => { scroller.scrollTop = ratio * (scroller.scrollHeight - scroller.clientHeight); });
-    },
-    scrollToBlock(blockId) {
-      const element = root.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(blockId)}"]`);
-      element?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      element?.classList.add('zs-flash');
-      setTimeout(() => element?.classList.remove('zs-flash'), 1400);
-      try { if (editor.isEditable) editor.setTextCursorPosition(blockId, 'start'); } catch { /* a block without text */ }
-    },
-    replaceRange(range, text) {
-      if (protectedBetween(editor, range.from, range.to)) throw new Error(tr('ai.protected'));
-      const source = reviewTextMap(editor.prosemirrorState.doc, range);
-      const oldLines = source.text.split('\n'), newLines = text.split('\n');
-      if (oldLines.length === newLines.length) {
-        // Word by word inside each paragraph: unchanged words keep their marks.
-        const edits: Array<{ from: number; to: number; text: string }> = []; let lineOffset = 0;
-        oldLines.forEach((line, index) => {
-          const pieces = editorReviewDiff(line, newLines[index], true); let offset = 0;
-          for (let i = 0; i < pieces.length; i++) {
-            if (pieces[i].kind === 'same') { offset += pieces[i].value.length; continue; }
-            const start = offset; let inserted = '';
-            while (i < pieces.length && pieces[i].kind !== 'same') { if (pieces[i].kind === 'removed') offset += pieces[i].value.length; else inserted += pieces[i].value; i++; } i--;
-            const from = start === line.length && start > 0 ? source.positions[lineOffset + start - 1] + 1 : source.positions[lineOffset + start];
-            const to = offset > start ? source.positions[lineOffset + offset - 1] + 1 : from;
-            edits.push({ from, to, text: inserted });
+  useImperativeHandle(ref, () => {
+    const handle: EditorHandle = {
+      getBlocks: read,
+      editor: () => editor,
+      replaceAll(blocks, options = {}) {
+        editor.transact(tr => { if (options.history === false) tr.setMeta('addToHistory', false); else closeHistory(tr); });
+        blocks.forEach(function visit(block) { originals.set(block.id, block); (block.children ?? []).forEach(visit); });
+        editor.replaceBlocks(editor.document, (blocks.length ? blocks : [{ type: 'paragraph' }]) as never);
+        if (options.history === false) editor.transact(tr => { tr.setMeta('addToHistory', false); });
+      },
+      insertBlocks(blocks) {
+        if (!blocks.length) return;
+        blocks.forEach(function visit(block) { originals.set(block.id, block); (block.children ?? []).forEach(visit); });
+        const doc = editor.document;
+        const cursor = placed.current ? editor.getTextCursorPosition().block : doc[doc.length - 1];
+        const empty = cursor.type === 'paragraph' && Array.isArray(cursor.content) && cursor.content.length === 0;
+        editor.transact(tr => closeHistory(tr));
+        if (empty) editor.replaceBlocks([cursor], blocks as never);
+        else editor.insertBlocks(blocks as never, cursor, 'after');
+        const last = blocks[blocks.length - 1];
+        try { editor.setTextCursorPosition(last.id, 'end'); } catch { /* not a text block */ }
+        editor.focus(); notifyHistory();
+      },
+      insertInline(content) {
+        editor.transact(tr => {
+          closeHistory(tr);
+          const before = tr.selection.$from.nodeBefore;
+          const needsSpace = before && !(before.isText && /\s$/.test(before.text ?? ''));
+          if (needsSpace && content[0]?.type !== 'text') editor.insertInlineContent([{ type: 'text', text: ' ', styles: {} }, ...content] as never);
+          else editor.insertInlineContent(content as never);
+        });
+        editor.focus(); notifyHistory();
+      },
+      inlineTarget() {
+        if (!placed.current) return false;
+        try { return editor.getTextCursorPosition().block.type === 'paragraph'; } catch { return false; }
+      },
+      focus() { editor.focus(); },
+      selection() {
+        const state = editor.prosemirrorState;
+        const { from, to } = state.selection;
+        let anchorBlock: string | undefined;
+        try { anchorBlock = editor.getTextCursorPosition().block.id; } catch { /* no text cursor */ }
+        return { anchorBlock, from, to, text: reviewTextMap(state.doc, { from, to }).text, protectedContent: protectedBetween(editor, from, to) };
+      },
+      restoreSelection(selection) {
+        if (!selection) return;
+        const size = editor.prosemirrorState.doc.content.size;
+        if (selection.from > size || selection.to > size) return;
+        try { editor.transact(tr => { tr.setSelection(TextSelection.create(tr.doc, selection.from, selection.to)); tr.setMeta('addToHistory', false); }); } catch { /* not a text position any more */ }
+      },
+      scrollRatio() {
+        const scroller = root.current?.closest<HTMLElement>('.zs-scroll');
+        return scroller && scroller.scrollHeight > scroller.clientHeight ? scroller.scrollTop / (scroller.scrollHeight - scroller.clientHeight) : 0;
+      },
+      setScrollRatio(ratio) {
+        const scroller = root.current?.closest<HTMLElement>('.zs-scroll');
+        if (scroller) requestAnimationFrame(() => { scroller.scrollTop = ratio * (scroller.scrollHeight - scroller.clientHeight); });
+      },
+      scrollToBlock(blockId) {
+        const element = root.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(blockId)}"]`);
+        element?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        element?.classList.add('zs-flash');
+        setTimeout(() => element?.classList.remove('zs-flash'), 1400);
+        try { if (editor.isEditable) editor.setTextCursorPosition(blockId, 'start'); } catch { /* a block without text */ }
+      },
+      replaceRange(range, text) {
+        if (protectedBetween(editor, range.from, range.to)) throw new Error(tr('ai.protected'));
+        const source = reviewTextMap(editor.prosemirrorState.doc, range);
+        const oldLines = source.text.split('\n'), newLines = text.split('\n');
+        if (oldLines.length === newLines.length) {
+          // Word by word inside each paragraph: unchanged words keep their marks.
+          const edits: Array<{ from: number; to: number; text: string }> = []; let lineOffset = 0;
+          oldLines.forEach((line, index) => {
+            const pieces = editorReviewDiff(line, newLines[index], true); let offset = 0;
+            for (let i = 0; i < pieces.length; i++) {
+              if (pieces[i].kind === 'same') { offset += pieces[i].value.length; continue; }
+              const start = offset; let inserted = '';
+              while (i < pieces.length && pieces[i].kind !== 'same') { if (pieces[i].kind === 'removed') offset += pieces[i].value.length; else inserted += pieces[i].value; i++; } i--;
+              const from = start === line.length && start > 0 ? source.positions[lineOffset + start - 1] + 1 : source.positions[lineOffset + start];
+              const to = offset > start ? source.positions[lineOffset + offset - 1] + 1 : from;
+              edits.push({ from, to, text: inserted });
+            }
+            lineOffset += line.length + 1;
+          });
+          editor.transact(tr => { closeHistory(tr); for (const edit of edits.reverse()) tr.insertText(edit.text, edit.from, edit.to); });
+        } else {
+          editor.transact(tr => { closeHistory(tr); tr.insertText(text.replace(/\n+/g, ' '), range.from, range.to); });
+        }
+        notifyHistory();
+      },
+      setReview(next) {
+        review.current = next;
+        editor._tiptapEditor.view.dispatch(editor.prosemirrorState.tr.setMeta(editorReviewKey, next ?? null).setMeta('addToHistory', false));
+      },
+      undo() { editor.undo(); notifyHistory(); },
+      redo() { editor.redo(); notifyHistory(); },
+      updateInline(match, next) {
+        const rewrite = (content: unknown): unknown => {
+          if (!Array.isArray(content)) {
+            const table = content as { type?: string; rows?: Array<{ cells: unknown[] }> } | undefined;
+            if (table?.type === 'tableContent' && table.rows) return { ...table, rows: table.rows.map(row => ({ ...row, cells: row.cells.map(cell => Array.isArray(cell) ? rewrite(cell) : { ...(cell as object), content: rewrite((cell as { content?: unknown }).content) }) })) };
+            return content;
           }
-          lineOffset += line.length + 1;
-        });
-        editor.transact(tr => { closeHistory(tr); for (const edit of edits.reverse()) tr.insertText(edit.text, edit.from, edit.to); });
-      } else {
-        editor.transact(tr => { closeHistory(tr); tr.insertText(text.replace(/\n+/g, ' '), range.from, range.to); });
-      }
-      notifyHistory();
-    },
-    setReview(next) {
-      review.current = next;
-      editor._tiptapEditor.view.dispatch(editor.prosemirrorState.tr.setMeta(editorReviewKey, next ?? null).setMeta('addToHistory', false));
-    },
-    undo() { editor.undo(); notifyHistory(); },
-    redo() { editor.redo(); notifyHistory(); },
-    updateInline(match, next) {
-      const rewrite = (content: unknown): unknown => {
-        if (!Array.isArray(content)) {
-          const table = content as { type?: string; rows?: Array<{ cells: unknown[] }> } | undefined;
-          if (table?.type === 'tableContent' && table.rows) return { ...table, rows: table.rows.map(row => ({ ...row, cells: row.cells.map(cell => Array.isArray(cell) ? rewrite(cell) : { ...(cell as object), content: rewrite((cell as { content?: unknown }).content) }) })) };
-          return content;
-        }
-        return content.flatMap(item => {
-          if (item?.type === 'link') return [{ ...item, content: rewrite(item.content) }];
-          if (item && match(item as NativeInline)) { const replaced = next(item as NativeInline); return replaced ? [replaced] : []; }
-          return [item];
-        });
-      };
-      editor.transact(tr => closeHistory(tr));
-      const visit = (blocks: typeof editor.document) => {
-        for (const block of blocks) {
-          const content = rewrite(block.content);
-          if (JSON.stringify(content) !== JSON.stringify(block.content)) editor.updateBlock(block, { content } as never);
-          visit(block.children);
-        }
-      };
-      visit(editor.document);
-      notifyHistory();
-    },
-    firstBlockId() { return editor.document[0]?.id ?? null; },
-  }), [editor, read, originals]);
+          return content.flatMap(item => {
+            if (item?.type === 'link') return [{ ...item, content: rewrite(item.content) }];
+            if (item && match(item as NativeInline)) { const replaced = next(item as NativeInline); return replaced ? [replaced] : []; }
+            return [item];
+          });
+        };
+        editor.transact(tr => closeHistory(tr));
+        const visit = (blocks: typeof editor.document) => {
+          for (const block of blocks) {
+            const content = rewrite(block.content);
+            if (JSON.stringify(content) !== JSON.stringify(block.content)) editor.updateBlock(block, { content } as never);
+            visit(block.children);
+          }
+        };
+        visit(editor.document);
+        notifyHistory();
+      },
+      firstBlockId() { return editor.document[0]?.id ?? null; },
+    };
+    handleRef.current = handle;
+    return handle;
+  }, [editor, read, originals]);
 
   const onDrop = (event: React.DragEvent) => {
     const data = event.dataTransfer;

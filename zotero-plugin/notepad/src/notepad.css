@@ -400,7 +400,11 @@ button.zs-link-chip { max-width: 220px; overflow: hidden; text-overflow: ellipsi
 .zs-tb-more[data-place="above"] { bottom: calc(100% + 6px); animation-name: zs-tb-more-in-up; }
 @keyframes zs-tb-more-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 @keyframes zs-tb-more-in-up { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .zs-tb-more { animation: none; } }
+.bn-toolbar.bn-formatting-toolbar .zs-tb-polish { color: var(--nd-accent-text); }
+.bn-toolbar.bn-formatting-toolbar .zs-tb-polish:disabled { opacity: .55; cursor: default; }
+.zs-tb-polish--busy { animation: zs-tb-polish 900ms ease-in-out infinite alternate; }
+@keyframes zs-tb-polish { from { opacity: .45; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .zs-tb-more, .zs-tb-polish--busy { animation: none; } }
 .bn-side-menu { color: var(--nd-muted); }
 .zs-editor--reading .bn-side-menu, .zs-editor--reading .bn-formatting-toolbar { display: none !important; }
 .zs-editor--reading .bn-editor { font-size: 16px; line-height: 1.75; }

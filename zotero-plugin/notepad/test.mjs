@@ -381,18 +381,22 @@ test('selection toolbar: one compact height for every button and a separate hori
   assert.match(css, /\.bn-toolbar\.bn-formatting-toolbar button:is\(:hover, \[data-selected\], \[aria-pressed="true"\], \[aria-expanded="true"\]\)/);
   assert.match(css, /\.zs-tb-more \{[^}]*display: flex; align-items: center; gap: 2px;/, 'advanced controls sit in one horizontal row');
   assert.match(css, /\.zs-tb-more\[data-place="above"\] \{ bottom: calc\(100% \+ 6px\);/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.zs-tb-more \{ animation: none; \} \}/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.zs-tb-more(?:, \.zs-tb-polish--busy)? \{ animation: none; \} \}/);
 });
 
-test('writing styles: three fixed prompts and favorite models first', async () => {
+test('writing styles: fixed prompts, saved model and the Complete gaps style', async () => {
   const ai = await load('zotero-plugin/notepad/src/ai.ts');
-  assert.deepEqual([...ai.WRITING_STYLE_IDS], ['formal', 'academic', 'simplify']);
+  assert.deepEqual([...ai.WRITING_STYLE_IDS], ['formal', 'academic', 'simplify', 'complete']);
   const formal = ai.aiPrompt('style', 'Text', 'English', 'formal').system;
   const academic = ai.aiPrompt('style', 'Text', 'English', 'academic').system;
   const simplify = ai.aiPrompt('style', 'Text', 'English', 'simplify').system;
+  const complete = ai.aiPrompt('style', 'Text', 'English', 'complete').system;
   assert.match(formal, /formal correctness/);
   assert.match(academic, /academic register/);
   assert.match(simplify, /Simplify the passage/);
+  assert.match(complete, /\[completar\]/);
+  assert.match(complete, /asterisk/);
+  assert.match(complete, /citation numbers/);
   assert.doesNotMatch(ai.aiPrompt('style', 'Text', 'English').system, /formal correctness|academic register|Simplify the passage/);
   assert.equal(ai.aiPrompt('style', 'Text', 'English', 'simplify').user, 'Text');
   const store = globalThis.NodusStore;
@@ -400,19 +404,36 @@ test('writing styles: three fixed prompts and favorite models first', async () =
   try {
     globalThis.NodusStore = {
       getMode: () => 'standalone',
-      getModel: () => ({ provider: 'openai', model: 'current' }),
+      getModel: () => ({ provider: 'openai', model: 'chat-current' }),
       getPinned: () => [{ provider: 'anthropic', model: 'favorite' }],
     };
     globalThis.NodusNotepadService = { getSettings: () => ({ aiModel: 'google::saved' }) };
     const choices = ai.aiModelOptionsSync();
-    assert.deepEqual(choices.map(choice => `${choice.provider}::${choice.model}`), ['anthropic::favorite', 'openai::current', 'google::saved']);
+    assert.deepEqual(choices.map(choice => `${choice.provider}::${choice.model}`), ['anthropic::favorite', 'openai::chat-current', 'google::saved']);
     assert.equal(choices[0].favorite, true);
     assert.equal(choices[1].favorite, false);
     assert.equal(choices[2].favorite, false);
+    globalThis.NodusNotepadService = { getSettings: () => ({ writingStyleId: 'complete', aiModel: 'google::saved' }) };
+    assert.deepEqual(ai.writingStyleChoice(), { styleId: 'complete', model: { provider: 'google', model: 'saved' } }, 'the header choice is what the toolbar button uses');
+    globalThis.NodusNotepadService = { getSettings: () => ({}) };
+    assert.deepEqual(ai.writingStyleChoice(), { styleId: 'academic', model: { provider: 'openai', model: 'chat-current' } }, 'with no header choice the chat model is the fallback');
   } finally {
     if (store === undefined) delete globalThis.NodusStore; else globalThis.NodusStore = store;
     if (notepad === undefined) delete globalThis.NodusNotepadService; else globalThis.NodusNotepadService = notepad;
   }
+});
+
+test('selection toolbar: Pulir improves only the selection, streams a diff and offers undo', () => {
+  const editor = readFileSync(path.join(repoRoot, 'zotero-plugin/notepad/src/Editor.tsx'), 'utf8');
+  assert.match(editor, /const choice = writingStyleChoice\(\);/);
+  assert.match(editor, /runAi\('style', original, \{/);
+  assert.match(editor, /handle\.setReview\(\{ range, original, proposed: text, complete: false \}\)/);
+  assert.match(editor, /handle\.replaceRange\(range, result\)/);
+  assert.match(editor, /toast\(tr\('ai\.applied'\), \{ label: tr\('act\.undo'\), run: \(\) => handleRef\.current\?\.undo\(\) \}\)/);
+  assert.match(editor, /const handle = handleRef\.current;/);
+  assert.match(editor, /className=\{`bn-button zs-tb-btn zs-tb-polish/);
+  assert.match(editor, /if \(!now \|\| now\.from !== range\.from \|\| now\.to !== range\.to\) \{\s*controller\.abort\(\);/);
+  assert.match(readFileSync(path.join(repoRoot, 'zotero-plugin/notepad/src/notepad.css'), 'utf8'), /\.bn-toolbar\.bn-formatting-toolbar \.zs-tb-polish \{ color: var\(--nd-accent-text\); \}/);
 });
 
 test('writing style menu: header trigger, favorite models and a reviewed proposal', () => {
