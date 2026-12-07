@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-06T18:26:59.393Z",
-  "total": 1958,
+  "updatedAt": "2026-12-07T06:46:50.394Z",
+  "total": 1968,
   "repositories": {
-    "jorgepb96/nodus-for-zotero": 15,
-    "jorgepb96/nodus": 1943
+    "jorgepb96/nodus-for-zotero": 24,
+    "jorgepb96/nodus": 1944
   },
   "latest": {
-    "version": "v5.22.1",
-    "total": 7
+    "version": "v5.22.3",
+    "total": 4
   }
 }
