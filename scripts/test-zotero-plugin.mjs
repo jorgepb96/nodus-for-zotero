@@ -480,6 +480,24 @@ test('conversations: deleting an item history leaves other items intact and does
   assert.deepEqual(sidebar.saved.map((conversation) => conversation.id), [aChat]);
 });
 
+test('conversations: short model titles and a user rename survive the history round trip', async () => {
+  const source = readSource('zotero-plugin/content/sidebar.js');
+  assert.match(source, /const TITLE_SYSTEM = /);
+  assert.match(source, /generateConversationTitle\(conversation\)\.catch/);
+  assert.match(source, /titleAi = true/);
+  assert.match(source, /openConversationRename\(c\)/);
+  const sidebar = conversationSidebar();
+  assert.equal(sidebar.run('cleanConversationTitle("Title: **La arquitectura de Madrid**. ")'), 'La arquitectura de Madrid');
+  assert.equal(sidebar.run('cleanConversationTitle("Conversation")'), '', 'generic titles are rejected');
+  await sidebar.library([sidebar.item('A')]);
+  await sidebar.message('First question about the chapter');
+  await sidebar.run('renameConversation(state.conv, "  La arquitectura de Madrid  ")');
+  assert.equal(sidebar.run('state.conv.title'), 'La arquitectura de Madrid');
+  assert.equal(sidebar.run('state.conv.titleUserSet'), true);
+  assert.equal(sidebar.saved[0].title, 'La arquitectura de Madrid');
+  assert.equal(sidebar.saved[0].titleUserSet, true);
+});
+
 test('conversations: opting out keeps item chats in memory without writing them to disk', async () => {
   const sidebar = conversationSidebar({ historyEnabled: false });
   const a = sidebar.item('A'), b = sidebar.item('B');
@@ -842,6 +860,18 @@ test('chat: selection strip copies, quotes, opens a temporary chat and highlight
   assert.match(css, /\.nd-chat-floatbar \{[^}]*position: fixed/);
   assert.match(css, /\.nd-chat-hl \{/);
   assert.match(css, /\.nd-modal-box\.nd-temp-box \{/);
+});
+
+test('store: conversation titles remember whether the model or the user wrote them', () => {
+  const { NodusStore: S } = loadModule('store.js');
+  const compact = S.compactConversations([
+    { id: 'user', title: 'Mine', titleUserSet: true, titleAi: false, messages: [{ role: 'user', content: 'x' }] },
+    { id: 'ai', title: 'Generated', titleAi: true, messages: [{ role: 'user', content: 'y' }] },
+  ]);
+  assert.deepEqual(JSON.parse(JSON.stringify(compact.map((conversation) => [conversation.id, conversation.title, !!conversation.titleUserSet, !!conversation.titleAi]))), [
+    ['user', 'Mine', true, false],
+    ['ai', 'Generated', false, true],
+  ]);
 });
 
 test('store: local history defaults on and respects an explicit opt-out', () => {
@@ -2392,7 +2422,7 @@ test('chat: figure instructions reach both modes; stop, history and autoscroll b
   assert.match(js, /btnIco\.innerHTML = thinkBarsSvg\(state\.reasoning, 15\)/);
   assert.match(js, /itemActionButton\(status\.imported \? "refresh" : "download", saveLabel\)/, 'clean copy is an icon button');
   assert.doesNotMatch(js, /el\("button", "nd-library-btn", status\.imported/, 'no full-width clean-copy row');
-  assert.match(js, /function placeHistoryOverlay\(\)[\s\S]{0,200}bar = chatDivider\(\);[\s\S]{0,200}dialog\.style\.top/, 'history starts under the document card');
+  assert.match(js, /function placeHistoryOverlay\(\)[\s\S]{0,300}#nd-messages[\s\S]{0,400}dialog\.style\.height/, 'history covers only the thread');
   assert.match(js, /setScrollAnchor\(users\.length \? users\[users\.length - 1\] : null\)/, 'a reply anchors on its question');
   assert.match(js, /addEventListener\("wheel", release/, 'manual scroll hands control back');
   assert.match(js, /divider\.getBoundingClientRect\(\)\.bottom \+ 24/, 'composer growth stops under the divider');
