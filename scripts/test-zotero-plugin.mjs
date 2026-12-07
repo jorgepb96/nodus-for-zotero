@@ -3873,6 +3873,12 @@ test('reading manager: the top actions show icon and a short name in one row, ic
   assert.match(js, /bindOpen\("#nd-reading-next", next, "next"\)/);
   assert.match(js, /button\.title = item \? label \+ " · " \+ item\.getDisplayTitle\(\) : label;/, 'the tooltip names the action and the document');
   assert.match(js, /button\.setAttribute\("aria-label", button\.title\)/);
+  assert.match(js, /RM\.getRecord\(`\$\{reference\.libraryID\}:\$\{reference\.key\}`\)\.status === "read"/, 'the read state comes from the reading record');
+  assert.match(js, /button\.setAttribute\("aria-pressed", String\(read\)\)/, 'the action exposes its pressed state');
+  assert.match(js, /read \? "reading\.markedReadShort" : "reading\.markReadShort"/, 'the visible short label follows the state');
+  assert.match(css, /#nd-reading-mark-read\[aria-pressed="true"\][^{]*\{[^}]*border-color: var\(--nd-accent\)/, 'the read action has a filled light-mode state');
+  assert.match(css, /@media \(prefers-color-scheme: dark\)[\s\S]{0,500}#nd-reading-mark-read\[aria-pressed="true"\]/, 'the read action has a dark-mode state');
+  assert.equal((strings.match(/\bmarkedReadShort: "/g) || []).length, 2, 'markedReadShort in English and Spanish');
 });
 
 test('reading manager: Add puts the open document in the queue on show, or the library queue when it is not in that collection', () => {
