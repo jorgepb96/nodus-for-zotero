@@ -552,6 +552,13 @@
             text: String(hit && hit.text || "").slice(0, 2000),
           })),
           audit: message && message.audit ? compactAudit(message.audit) : null,
+          highlights: (Array.isArray(message && message.highlights) ? message.highlights : []).slice(0, 200)
+            .map((mark) => ({
+              start: Math.max(0, Math.floor(Number(mark && mark.start) || 0)),
+              end: Math.max(0, Math.floor(Number(mark && mark.end) || 0)),
+              color: String(mark && mark.color || "").toLowerCase(),
+            }))
+            .filter((mark) => mark.end > mark.start && ZOTERO_COLORS.includes(mark.color)),
         })),
       }))
       .filter((conversation) => !earliest || conversation.updatedAt >= earliest)
