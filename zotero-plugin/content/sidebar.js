@@ -296,7 +296,7 @@ const I18N = {
     "evidence.embeddingBg": "Embedding in background · {pct}%",
     "evidence.embedding": "Embedding {done}/{total} · {source}",
     "evidence.embeddingDoc": "Document {n}/{count} · passages {done}/{total} · {source}", "evidence.completeText": "Complete text · {passages} citable passages",
-    "evidence.textReady": "{sources} sources · {passages} passages ready · embeddings continue in background", "evidence.textReadyOne": "1 source · {passages} passages ready · embeddings continue in background", "evidence.stopped": "Indexing stopped.", "evidence.pauseIndex": "Pause indexing", "evidence.resumeIndex": "Resume indexing", "evidence.stopIndex": "Stop indexing", "evidence.indexPaused": "Indexing paused",
+    "evidence.textReady": "{sources} sources · {passages} passages ready · embeddings continue in background", "evidence.textReadyOne": "1 source · {passages} passages ready · embeddings continue in background", "evidence.stopped": "Indexing stopped.", "evidence.stoppedSession": "Indexing stopped for this session.", "evidence.pauseIndex": "Pause indexing", "evidence.resumeIndex": "Resume indexing", "evidence.stopIndex": "Stop indexing", "evidence.indexPaused": "Indexing paused",
     "evidence.tooMany": "Too many attachments in this source scope (maximum {limit}).",
     "evidence.openPdf": "Open a PDF in Zotero's reader first.", "evidence.visualAttached": "Visual page indexed and attached to the next question.",
     "evidence.semanticFallback": "Semantic search unavailable · lexical fallback", "evidence.retrievalStatus": "{method} · {passages} passages",
@@ -659,7 +659,7 @@ const I18N = {
     "evidence.embeddingBg": "Calculando embeddings en segundo plano · {pct}%",
     "evidence.embedding": "Embeddings {done}/{total} · {source}",
     "evidence.embeddingDoc": "Documento {n}/{count} · pasajes {done}/{total} · {source}", "evidence.completeText": "Texto completo · {passages} pasajes citables",
-    "evidence.textReady": "{sources} fuentes · {passages} pasajes listos · los embeddings continúan en segundo plano", "evidence.textReadyOne": "1 fuente · {passages} pasajes listos · los embeddings continúan en segundo plano", "evidence.stopped": "Indexado detenido.", "evidence.pauseIndex": "Pausar indexación", "evidence.resumeIndex": "Reanudar indexación", "evidence.stopIndex": "Detener indexación", "evidence.indexPaused": "Indexación en pausa",
+    "evidence.textReady": "{sources} fuentes · {passages} pasajes listos · los embeddings continúan en segundo plano", "evidence.textReadyOne": "1 fuente · {passages} pasajes listos · los embeddings continúan en segundo plano", "evidence.stopped": "Indexado detenido.", "evidence.stoppedSession": "Indexación detenida durante esta sesión.", "evidence.pauseIndex": "Pausar indexación", "evidence.resumeIndex": "Reanudar indexación", "evidence.stopIndex": "Detener indexación", "evidence.indexPaused": "Indexación en pausa",
     "evidence.tooMany": "Hay demasiados adjuntos en este alcance (máximo {limit}).",
     "evidence.openPdf": "Abre primero un PDF en el lector de Zotero.", "evidence.visualAttached": "Página visual indexada y adjunta a la próxima pregunta.",
     "evidence.semanticFallback": "Búsqueda semántica no disponible · alternativa léxica", "evidence.retrievalStatus": "{method} · {passages} pasajes",
@@ -801,7 +801,7 @@ const state = {
   citationAllow: { pages: new Set(), ideas: new Set(), gaps: new Set(), zotero: new Set() },
   sourceScope: "current", historyEnabled: true, historyRetention: 365,
   sourceIdentity: "", sourceGeneration: 0, loadedContextMismatch: false,
-  embedPromise: null, embedController: null, embedGeneration: 0, indexPaused: false, indexingManual: false,
+  embedPromise: null, embedController: null, embedGeneration: 0, indexPaused: false, indexingManual: false, indexingStopped: false,
 };
 
 const t = (k) => (typeof k === "string" && k.startsWith("reading.") && RM?.tr(k.slice(8)))
@@ -2612,10 +2612,12 @@ function toggleIndexPause() {
   syncEmbedIndexControls();
 }
 async function stopIndexing() {
+  state.indexingStopped = true;
   state.indexPaused = false;
   await cancelBackgroundEmbeddings(false);
   await pauseAutomaticPreparation(true);
   showEmbedProgress(null);
+  showToast(t("evidence.stoppedSession"));
 }
 function showEmbedProgress(pct) {
   const wrap = $("#nd-embed-progress"), bar = $("#nd-embed-progress-bar");
@@ -2670,7 +2672,7 @@ function embedIndexesBackground(indexes) {
   if (!NL || !indexes || !indexes.length) return;
   // While another model is being prepared, the active index must not be saved
   // over the staged copies; the next message embeds what it needs.
-  if (state.embeddingSwitch) return;
+  if (state.embeddingSwitch || state.indexingStopped) return;
   // Paused means paused, including new full passes; the answer's bounded
   // candidate vectors are enough until the user resumes.
   if (state.indexPaused) return;
@@ -2723,7 +2725,7 @@ function automaticPreparationStatus(text, tone) {
   if (!state.embeddingSwitch && select && select.value === NL.MODEL.key) embeddingSettingsStatus(text, tone);
 }
 function automaticPreparationEnabled() {
-  return !!(NL && typeof NL.warmup === "function" && NS.getContext().useFulltext && !NS.getContext().noContext && !automaticPreparation.closed);
+  return !!(NL && typeof NL.warmup === "function" && NS.getContext().useFulltext && !NS.getContext().noContext && !automaticPreparation.closed && !state.indexingStopped);
 }
 function scheduleAutomaticPreparation(delay = 600) {
   if (!automaticPreparationEnabled()) return;
@@ -14670,6 +14672,7 @@ function wire() {
   // in a cancellable background job.
   $("#nd-index-btn").addEventListener("click", async () => {
     if (state.busy) return;
+    state.indexingStopped = false;
     state.indexPaused = false; syncEmbedIndexControls();
     state.indexingManual = true;
     state.busy = true; state.abort = new AbortController(); updateSendEnabled();
