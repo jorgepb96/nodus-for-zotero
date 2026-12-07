@@ -59,9 +59,57 @@
     );
   }
 
+  // A model can answer with one sentence per paragraph, especially when every
+  // sentence carries a citation. Reads well as a fact list and badly as prose.
+  // `mergeSentenceParagraphs` joins runs of those isolated paragraphs for chat;
+  // headings, lists and ordinary paragraphs are left alone.
+  function inlinePlain(spans) {
+    let text = "";
+    for (const span of spans || []) {
+      if (span.type === "text" || span.type === "code") text += span.value;
+      else if (span.type === "cite") continue;
+      else if (span.children) text += inlinePlain(span.children);
+    }
+    return text;
+  }
+  function singleSentenceParagraph(block) {
+    if (!block || block.type !== "paragraph" || !Array.isArray(block.inline) || !block.inline.length) return false;
+    if (block.inline.length === 1 && (block.inline[0].type === "strong" || block.inline[0].type === "em")) return false;
+    const text = inlinePlain(block.inline).replace(/\s+/g, " ").trim();
+    if (!text || text.length > 500) return false;
+    const endings = text.match(/[.!?…]+(?=\s|$)/g);
+    return !endings || endings.length <= 1;
+  }
+  function mergeSentenceParagraphs(blocks) {
+    const out = [];
+    for (let i = 0; i < blocks.length;) {
+      if (!singleSentenceParagraph(blocks[i])) { out.push(blocks[i++]); continue; }
+      let end = i;
+      while (end < blocks.length && singleSentenceParagraph(blocks[end])) end++;
+      const run = blocks.slice(i, end);
+      if (run.length < 3) { out.push(...run); i = end; continue; }
+      const chunks = [];
+      for (let at = 0; at < run.length; at += 4) chunks.push(run.slice(at, at + 4));
+      if (chunks.length > 1 && chunks[chunks.length - 1].length === 1) {
+        const last = chunks.pop();
+        chunks[chunks.length - 1].push(...last);
+      }
+      for (const chunk of chunks) {
+        const inline = [];
+        for (const block of chunk) {
+          if (inline.length) inline.push({ type: "text", value: " " });
+          inline.push(...block.inline);
+        }
+        out.push({ type: "paragraph", inline });
+      }
+      i = end;
+    }
+    return out;
+  }
+
   // text → array of block tokens. Pure (no DOM). Covers what chat models emit:
   // headings, fenced code, blockquotes, ordered/unordered lists, hr, paragraphs.
-  function parse(text) {
+  function parse(text, options) {
     const lines = String(text == null ? "" : text).replace(/\r\n?/g, "\n").split("\n");
     const blocks = [];
     let i = 0;
@@ -104,7 +152,7 @@
       while (i < lines.length && !/^\s*$/.test(lines[i]) && !isBlockStart(lines[i])) { buf.push(lines[i]); i++; }
       blocks.push({ type: "paragraph", inline: parseInline(buf.join("\n")) });
     }
-    return blocks;
+    return options && options.mergeSentenceParagraphs ? mergeSentenceParagraphs(blocks) : blocks;
   }
 
   // ---- figures: ```chart (JSON spec, drawn here) and ```svg (model-drawn) ----
@@ -299,10 +347,10 @@
 
   // Clears `container` and renders `text` as formatted markdown. `citeFn(kind,
   // id, label)` should return a DOM node for a Nodus citation chip (or null).
-  function render(container, text, citeFn) {
+  function render(container, text, citeFn, options) {
     const doc = container.ownerDocument || document;
     container.textContent = "";
-    for (const b of parse(text)) container.appendChild(renderBlock(doc, b, citeFn));
+    for (const b of parse(text, options)) container.appendChild(renderBlock(doc, b, citeFn));
   }
 
   // ---- HTML serialization (for Zotero notes) ----
@@ -320,8 +368,8 @@
     }
     return out;
   }
-  function toHtml(text) {
-    return parse(text).map((b) => {
+  function toHtml(text, options) {
+    return parse(text, options).map((b) => {
       if (b.type === "heading") { const h = "h" + Math.min(4, b.level); return "<" + h + ">" + inlineHtml(b.inline) + "</" + h + ">"; }
       if (b.type === "code") return "<pre><code>" + escHtml(b.text) + "</code></pre>";
       if (b.type === "hr") return "<p>———</p>";
