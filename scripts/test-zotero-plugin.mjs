@@ -5480,7 +5480,7 @@ test('automatic preparation: opening a reader creates semantic vectors once with
   } finally { await sidebar.close(); }
 });
 
-test('automatic preparation: a foreground operation cancels document work and prevents stale vector writes', async () => {
+test('automatic preparation: a busy chat no longer cancels it; pause and stop do', async () => {
   const sidebar = automaticSidebar();
   let started = false;
   sidebar.embeddings.embedPassages = (values, opts) => new Promise((resolve, reject) => {
@@ -5489,13 +5489,56 @@ test('automatic preparation: a foreground operation cancels document work and pr
   });
   try {
     await sidebar.reader(sidebar.attachment(sidebar.item('A'), 'PDF-A'));
-    const job = sidebar.run('runAutomaticPreparation()');
+    let job = sidebar.run('runAutomaticPreparation()');
     assert.ok(await waitFor(() => started, 1000));
-    sidebar.run('state.busy = true');
-    await sidebar.run('pauseAutomaticPreparation(false)'); await job;
+    sidebar.run('state.busy = true'); // a question or AI highlight
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    assert.ok(sidebar.run('automaticPreparation.job !== null'), 'chat busy does not abort indexing');
+    await sidebar.run('pauseAutomaticPreparation(true)'); await job;
     assert.equal(sidebar.saved(), null);
     assert.equal(sidebar.run('automaticPreparation.job'), null);
+
+    started = false;
+    job = sidebar.run('runAutomaticPreparation()');
+    assert.ok(await waitFor(() => started, 1000));
+    await sidebar.run('stopIndexing()');
+    await job;
+    assert.equal(sidebar.run('automaticPreparation.job'), null);
+    assert.equal(sidebar.run('state.indexPaused'), false);
   } finally { await sidebar.close(); }
+});
+
+test('indexing: pausing holds completed work and resuming continues without restarting', async () => {
+  const sidebar = automaticSidebar();
+  try {
+    await sidebar.reader(sidebar.attachment(sidebar.item('B'), 'PDF-B'));
+    sidebar.run('state.indexPaused = true');
+    const job = sidebar.run('runAutomaticPreparation()');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    assert.equal(sidebar.counts().embedded, 0, 'no batch starts while paused');
+    sidebar.run('state.indexPaused = false');
+    await job;
+    assert.equal(sidebar.counts().embedded, 1, 'the pass resumes');
+  } finally { await sidebar.close(); }
+});
+
+test('indexing: pause and stop sit on the progress bar and chats no longer cancel it', () => {
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  const html = readSource('zotero-plugin/content/sidebar.html');
+  const css = readSource('zotero-plugin/content/sidebar.css');
+  for (const id of ['nd-embed-progress', 'nd-embed-pause', 'nd-embed-stop']) assert.equal((html.match(new RegExp(`id="${id}"`, 'g')) || []).length, 1, id);
+  assert.match(css, /\.nd-embed-actions \{[^}]*opacity: 0/, 'controls hidden until hover');
+  assert.match(css, /\.nd-embed-progress:hover \.nd-embed-actions/, 'controls revealed on the bar');
+  assert.match(css, /\.nd-embed-act \{[^}]*width: 22px/, 'compact centred buttons');
+  assert.match(js, /function wireEmbedIndexControls\(\)/);
+  assert.match(js, /async function waitWhileIndexPaused\(signal\)/);
+  assert.match(js, /async function stopIndexing\(\)/);
+  assert.match(js, /state\.indexPaused = !state\.indexPaused/);
+  const run = js.slice(js.indexOf('async function generateAssistant()'), js.indexOf('// No context: the conversation only'));
+  assert.ok(!run.includes('pauseAutomaticPreparation('), 'a question no longer pauses indexing');
+  assert.ok(!run.includes('cancelBackgroundEmbeddings('), 'a question no longer cancels indexing');
+  assert.match(js, /if \(state\.embedPromise\) return state\.embedPromise;/, 'a full pass is not restarted from under a question');
+  for (const key of ['evidence.pauseIndex', 'evidence.resumeIndex', 'evidence.stopIndex', 'evidence.indexPaused']) assert.equal((js.match(new RegExp(`"${key.replace(/\./g, '\\.')}":`, 'g')) || []).length, 2, key);
 });
 
 test('automatic preparation: failed downloads back off and leave the chat enabled', async () => {
