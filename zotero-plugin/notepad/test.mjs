@@ -384,6 +384,57 @@ test('selection toolbar: one compact height for every button and a separate hori
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.zs-tb-more \{ animation: none; \} \}/);
 });
 
+test('writing styles: three fixed prompts and favorite models first', async () => {
+  const ai = await load('zotero-plugin/notepad/src/ai.ts');
+  assert.deepEqual([...ai.WRITING_STYLE_IDS], ['formal', 'academic', 'simplify']);
+  const formal = ai.aiPrompt('style', 'Text', 'English', 'formal').system;
+  const academic = ai.aiPrompt('style', 'Text', 'English', 'academic').system;
+  const simplify = ai.aiPrompt('style', 'Text', 'English', 'simplify').system;
+  assert.match(formal, /formal correctness/);
+  assert.match(academic, /academic register/);
+  assert.match(simplify, /Simplify the passage/);
+  assert.doesNotMatch(ai.aiPrompt('style', 'Text', 'English').system, /formal correctness|academic register|Simplify the passage/);
+  assert.equal(ai.aiPrompt('style', 'Text', 'English', 'simplify').user, 'Text');
+  const store = globalThis.NodusStore;
+  const notepad = globalThis.NodusNotepadService;
+  try {
+    globalThis.NodusStore = {
+      getMode: () => 'standalone',
+      getModel: () => ({ provider: 'openai', model: 'current' }),
+      getPinned: () => [{ provider: 'anthropic', model: 'favorite' }],
+    };
+    globalThis.NodusNotepadService = { getSettings: () => ({ aiModel: 'google::saved' }) };
+    const choices = ai.aiModelOptionsSync();
+    assert.deepEqual(choices.map(choice => `${choice.provider}::${choice.model}`), ['anthropic::favorite', 'openai::current', 'google::saved']);
+    assert.equal(choices[0].favorite, true);
+    assert.equal(choices[1].favorite, false);
+    assert.equal(choices[2].favorite, false);
+  } finally {
+    if (store === undefined) delete globalThis.NodusStore; else globalThis.NodusStore = store;
+    if (notepad === undefined) delete globalThis.NodusNotepadService; else globalThis.NodusNotepadService = notepad;
+  }
+});
+
+test('writing style menu: header trigger, favorite models and a reviewed proposal', () => {
+  const menu = readFileSync(path.join(repoRoot, 'zotero-plugin/notepad/src/WritingStyleMenu.tsx'), 'utf8');
+  const document = readFileSync(path.join(repoRoot, 'zotero-plugin/notepad/src/DocumentView.tsx'), 'utf8');
+  const css = readFileSync(path.join(repoRoot, 'zotero-plugin/notepad/src/notepad.css'), 'utf8');
+  assert.match(document, /<WritingStyleMenu editor=\{editor\} disabled=\{!editable \|\| mode !== 'editor'\} compact=\{layout === 'sidebar'\} \/>/);
+  assert.match(menu, /WRITING_STYLE_IDS\.map\(id =>/);
+  assert.match(menu, /aiModelOptions\(\).then\(list =>/);
+  assert.match(menu, /option\.favorite \? <Icon name="star"/);
+  assert.match(menu, /editor\.current\?\.setReview\(\{ range, original, proposed: result, complete: true \}\)/);
+  assert.match(menu, /editor\.current\?\.replaceRange\(proposal\.range, proposal\.text\)/);
+  assert.match(css, /\.zs-style-panel \{[\s\S]{0,160}position: fixed;/);
+  assert.match(css, /\.zs-style-model-mark--fav/);
+});
+
+test('formatting toolbar: the block type dropdown survives its own option click', () => {
+  const editor = readFileSync(path.join(repoRoot, 'zotero-plugin/notepad/src/Editor.tsx'), 'utf8');
+  assert.match(editor, /<FormattingToolbarController[\s\S]{0,200}portalElement=\{document\.body\}/);
+  assert.match(editor, /outsidePress: event => !\(event\.target instanceof Element && event\.target\.closest\('\.bn-ak-popover, \.bn-select, \.bn-ak-select-item, \.zs-tb-more'\)\)/);
+});
+
 test('the Notepad sources typecheck (they are outside the app build)', () => {
   const tsc = path.join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc');
   try {

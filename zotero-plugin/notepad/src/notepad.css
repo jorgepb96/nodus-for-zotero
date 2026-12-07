@@ -253,6 +253,78 @@ button.zs-link-chip { max-width: 220px; overflow: hidden; text-overflow: ellipsi
 .zs-count { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zs-foot-tools { margin-left: auto; display: flex; gap: 2px; }
 .zs-foot-tools .zs-icon-btn { width: 24px; height: 24px; }
+
+/* ---------------------------------------------------------------- writing style menu */
+.zs-style-trigger {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px;
+  border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--nd-muted);
+  font: 600 12px/1 -apple-system, "Segoe UI", system-ui, sans-serif; cursor: pointer;
+}
+.zs-style-trigger:hover:not(:disabled), .zs-style-trigger.zs-on { background: var(--nd-accent-soft); color: var(--nd-accent-text); }
+.zs-style-trigger:disabled { opacity: 0.4; cursor: default; }
+.zs-style-trigger:focus-visible { outline: 2px solid var(--nd-accent); outline-offset: 1px; }
+.zs-style-trigger--compact { padding: 0 5px; gap: 3px; }
+.zs-style-trigger--compact .zs-style-trigger-label { display: none; }
+.zs-style-panel {
+  position: fixed; z-index: 1002; display: flex; flex-direction: column; gap: 9px; box-sizing: border-box;
+  width: 340px; max-width: calc(100vw - 16px); padding: 10px; overflow: auto; overscroll-behavior: contain;
+  background: var(--nd-bg); color: var(--nd-fg); border: 1px solid var(--nd-border); border-radius: 11px;
+  box-shadow: var(--nd-shadow); font: 12px/1.4 -apple-system, "Segoe UI", system-ui, sans-serif;
+  animation: zs-pop 110ms ease-out;
+}
+.zs-style-head { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.zs-style-head-ico { display: inline-flex; color: var(--nd-accent-text); margin-top: 1px; }
+.zs-style-head-copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.zs-style-head-copy b { font-size: 13px; font-weight: 700; }
+.zs-style-head-copy small { color: var(--nd-muted); font-size: 10.5px; line-height: 1.35; }
+.zs-style-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.zs-style-label { font-size: 10px; font-weight: 800; letter-spacing: .045em; text-transform: uppercase; color: var(--nd-muted); }
+.zs-style-choices { display: flex; flex-direction: column; gap: 4px; }
+.zs-style-choice {
+  display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 7px 8px;
+  border: 1px solid var(--nd-border); border-radius: 8px; background: var(--nd-card); color: var(--nd-fg);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.zs-style-choice:hover:not(:disabled) { border-color: var(--nd-accent-line); }
+.zs-style-choice.zs-on { border-color: var(--nd-accent-line); background: var(--nd-accent-soft); }
+.zs-style-choice:disabled { opacity: .55; cursor: default; }
+.zs-style-choice-ico { display: inline-flex; color: var(--nd-accent-text); margin-top: 1px; }
+.zs-style-choice-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.zs-style-choice-copy b { font-size: 12px; font-weight: 650; }
+.zs-style-choice-copy small { color: var(--nd-muted); font-size: 10.5px; line-height: 1.35; }
+.zs-style-model {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 6px 8px;
+  border: 1px solid var(--nd-border); border-radius: 8px; background: var(--nd-bg); color: var(--nd-fg);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.zs-style-model:hover:not(:disabled) { border-color: var(--nd-accent-line); }
+.zs-style-model:disabled { opacity: .55; cursor: default; }
+.zs-style-model-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.zs-style-model-provider { flex: 0 0 auto; color: var(--nd-muted); font-size: 10.5px; }
+.zs-style-model-list {
+  display: flex; flex-direction: column; gap: 1px; max-height: 190px; overflow: auto;
+  padding: 3px; border: 1px solid var(--nd-border); border-radius: 8px; background: var(--nd-bg);
+}
+.zs-style-model-row {
+  display: flex; align-items: center; gap: 7px; width: 100%; padding: 5px 6px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--nd-fg); font: inherit; text-align: left; cursor: pointer;
+}
+.zs-style-model-row:hover, .zs-style-model-row.zs-on { background: var(--nd-accent-soft); }
+.zs-style-model-mark { flex: 0 0 14px; display: inline-flex; align-items: center; justify-content: center; color: var(--nd-muted); }
+.zs-style-model-mark--fav { color: #d97706; }
+@media (prefers-color-scheme: dark) { .zs-style-model-mark--fav { color: #fbbf24; } }
+.zs-style-model-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .55; }
+.zs-style-model-copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 0; }
+.zs-style-model-copy b { font-size: 11.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zs-style-model-copy small { color: var(--nd-muted); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zs-style-empty { margin: 0; padding: 8px; color: var(--nd-muted); font-size: 11px; line-height: 1.4; text-align: center; }
+.zs-style-selection { margin: 0; max-height: 44px; overflow: hidden; color: var(--nd-muted); font-size: 11px; line-height: 1.4; }
+.zs-style-selection--empty { font-style: italic; }
+.zs-style-actions { display: flex; justify-content: stretch; }
+.zs-style-run { width: 100%; }
+.zs-style-review { display: flex; flex-direction: column; gap: 7px; }
+.zs-style-review .zs-ai-text { max-height: 240px; overflow: auto; }
+.zs-style-review-actions { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 .zs-markdown { width: 100%; height: 100%; min-height: 100%; padding: 16px; border: 0; resize: none; outline: none; background: var(--nd-bg); color: var(--nd-fg); font: 12.5px/1.6 ui-monospace, Menlo, Consolas, monospace; tab-size: 2; }
 .zs-app--window .zs-markdown { max-width: 860px; display: block; margin: 0 auto; padding: 32px 24px; }
 .zs-reading-title { margin: 0 0 18px; padding: 0 54px; font-family: var(--zs-serif); font-size: 28px; line-height: 1.25; }

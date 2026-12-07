@@ -19,6 +19,7 @@ import { CitationDialog, FootnoteDialog, CrossReferenceDialog, ReferencePicker }
 import { linkedReferences, relate, relatedReferences, unrelate } from './links';
 import { referenceLabel } from './library';
 import { Panel, type PanelId } from './Panels';
+import { WritingStyleMenu } from './WritingStyleMenu';
 import { Icon } from './shim/ui';
 import { tr } from './strings';
 import { Confirm, ErrorBoundary, IconButton, Prompt, Segmented, useMenu, useToast, type MenuItem } from './ui';
@@ -455,6 +456,7 @@ export const DocumentView = forwardRef<DocumentHandle, DocumentViewProps>((props
         {isPinned && <Icon name="pin" size={12} className="zs-pin" />}
       </button>
       <Segmented compact value={mode} label={tr('mode.editor')} onChange={value => switchMode(value)} options={[{ value: 'editor', label: tr('mode.editor'), icon: 'pencil' }, { value: 'markdown', label: tr('mode.markdown'), icon: 'markdown' }, { value: 'reading', label: tr('mode.reading'), icon: 'bookOpen' }]} />
+      <WritingStyleMenu editor={editor} disabled={!editable || mode !== 'editor'} compact={layout === 'sidebar'} />
       {layout === 'sidebar' && <IconButton icon="maximize" label={tr('act.expand')} onClick={() => void flush().then(() => props.onExpand?.(handoffState()))} />}
       {layout === 'window' && props.onToSidebar && <IconButton icon="sidebar" label={tr('act.toSidebar')} onClick={() => void flush().then(() => props.onToSidebar?.(handoffState()))} />}
       <IconButton icon="more" label={tr('act.more')} onClick={moreMenu} />
