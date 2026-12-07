@@ -202,6 +202,7 @@ export function createCitationsReader({ theme, openSettings } = {}) {
     const attachment = Zotero.Items.get(reader.itemID);
     if (!attachment) return;
     state.docKey = S.docKeyOf(attachment);
+    state.fileStamp = await S.fileStamp(attachment);
     try {
       setStatus(state, "waiting");
       await waitReady(state);
@@ -1078,6 +1079,7 @@ export function createCitationsReader({ theme, openSettings } = {}) {
   /** Everything Smart Citations put in this reader, gone: the reader is as it was. */
   function stopReader(state) {
     cancel(state);
+    if (state.stampTimer) { clearInterval(state.stampTimer); state.stampTimer = null; }
     unlisten(state);
     clearTimeout(state.hoverTimer); clearTimeout(state.hideTimer);
     closePopover(state);
@@ -1093,13 +1095,37 @@ export function createCitationsReader({ theme, openSettings } = {}) {
     try { await waitReady(state); } catch (e) { return; }
     if (!S.pref("enabled") || state.detached) return;
     try { listen(state); } catch (e) { Zotero.logError(e); return; }
+    if (!state.stampTimer && typeof setInterval === "function") state.stampTimer = setInterval(() => { checkFileStamp(state).catch(() => {}); }, 5000);
     if (S.pref("auto")) run(state);
     else setStatus(state, "manual");
   }
 
+  // A PDF can change under an open reader (pages deleted, file replaced). Drop the old
+  // geometry, re-snapshot the pages and redraw; a poll covers editors that do not notify.
+  function documentChanged(state) {
+    if (state.detached) return;
+    try { closePopover(state); } catch (e) {}
+    clearLayers(state);
+    state.result = null; state.resolved = null; state.byPage = null;
+    if (state.listening && S.pref("enabled") && S.pref("auto")) run(state, { force: true });
+    else setStatus(state, "manual");
+  }
+  async function checkFileStamp(state) {
+    if (state.detached || !state.listening || !S.pref("enabled")) return;
+    const attachment = Zotero.Items.get(state.reader.itemID);
+    if (!attachment) return;
+    const stamp = await S.fileStamp(attachment);
+    if (state.detached || !stamp || !state.fileStamp || stamp === state.fileStamp) return;
+    state.fileStamp = stamp;
+    documentChanged(state);
+  }
   function onServiceChange(state, ev) {
     if (state.detached) return;
     paintButton(state);
+    if (ev.kind === "document") {
+      if (Number(ev.id) === Number(state.reader.itemID)) documentChanged(state);
+      return;
+    }
     if (ev.kind === "settings") {
       if (!S.pref("enabled")) { stopReader(state); }
       else if (!state.listening) startReader(state);

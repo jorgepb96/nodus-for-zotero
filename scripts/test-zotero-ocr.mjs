@@ -40,6 +40,14 @@ test('pages: an existing OCR layer, and one that does not read like text', () =>
   assert.equal(core.classifyPage(page({ img: 0.98, inv: 60, tok: 10, wl: 0.1 })), 'ocr', 'too few tokens to judge');
 });
 
+test('estimation: a missing character count is unknown, never a scan', () => {
+  assert.equal(core.estimateState({ indexedPages: 26, totalPages: 26, indexedChars: null }), 'unknown', 'Zotero 10 leaves indexedChars empty for most text PDFs');
+  assert.equal(core.estimateState({ indexedPages: 26, totalPages: 26, indexedChars: 0 }), 'unknown', 'zero is not proof of a scan either');
+  assert.equal(core.estimateState({ indexedPages: 10, totalPages: 10, indexedChars: 6000 }), 'text');
+  assert.equal(core.estimateState({ indexedPages: 10, totalPages: 10, indexedChars: 60 }), 'scanned');
+  assert.equal(core.estimateState({ indexedPages: 10, totalPages: 10, indexedChars: null }, 0), 'scanned', 'the old word table can still say it');
+});
+
 test('documents: states from the pages, and their counts', () => {
   const summarize = (pages, extra) => core.summarizeAnalysis({ ok: true, pages, ...extra });
   assert.equal(summarize([scan(), scan(), page({})]).state, 'scanned', 'blank pages do not make it partial');
@@ -280,6 +288,8 @@ test('wiring: service, window, sidebar section, menus, button and build', () => 
   assert.match(store, /MOVABLE_TABS = \[[^\]]*"ocr"/);
   const sidebar = read('zotero-plugin/content/sidebar.js');
   assert.ok(sidebar.includes('ocr: "scan-text"') && sidebar.includes('renderOcrTab') && sidebar.includes('syncOcrOffersSoon'));
+  assert.match(read('zotero-plugin/content/ocr-sidebar.js'), /!s\.approximate && core\.needsOcr\(s\)/, 'an estimate never opens the OCR offer');
+  assert.match(service, /core\.estimateState\(r, words \? words\.get\(r\.itemID\) : undefined\)/, 'the fast estimate is the shared, honest one');
   assert.ok(sidebar.includes('"tab.ocr": "OCR"'));
   assert.ok(read('zotero-plugin/content/icons.js').includes('"scan-text"'));
   const boot = read('zotero-plugin/bootstrap.js');
