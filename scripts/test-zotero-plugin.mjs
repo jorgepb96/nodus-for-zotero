@@ -3062,16 +3062,16 @@ test('listen balloon: transport, status, options and keyboard in the reader', ()
   assert.match(js, /NH\.annotateSpans\(s\.reader, s\.pages, cur\.spans, cur\.text/);
   assert.match(js, /range\.min = "0\.5"; range\.max = "4"; range\.step = "0\.05";/, 'speed 0.50–4.00 in 0.05 steps');
   assert.match(js, /voicePlayer\.setRate\(readerSpeed\)/, 'speed applies while reading');
-  assert.match(js, /onResume: \(\) => clearListenBookmarkFor\(reader\)/, 'resuming from either control removes the pause bookmark');
   assert.match(js, /onPause: \(\) => saveListenBookmark\(session\)/, 'pausing from either control saves the sentence and its bookmark');
-  assert.match(js, /else if \(session && session\.finished\) \{\s*togglePaperReading\(0, 0, reader\)/, 'finished audio replays from the beginning');
-  assert.match(js, /s\.finished \? "rotate" : "play"/, 'a circular arrow replaces play when the audio finished');
-  assert.match(js, /e\.key === " "\) \{ e\.preventDefault\(\); play\.click\(\); \}/);
+  assert.match(js, /else togglePaperReading\(null, null, reader\)/, 'play starts at the current page even after a pause');
+  assert.match(js, /resume\.onclick = \(\) => resumePaperReading\(reader\)/, 'the balloon has a separate resume control');
+  assert.match(js, /on\("#nd-lp-resume", \(\) => resumePaperReading\(\)\)/, 'the sidebar has a separate resume control');
+  assert.match(js, /e\.key === " " && !e\.target\.closest\("#nodus-rp-resume"\)\) \{ e\.preventDefault\(\); play\.click\(\); \}/);
   assert.match(js, /jump\(e\.shiftKey \? "prevPara" : "prevSent"\)/);
   assert.match(js, /Zotero\.Prefs\.set\("nodus\.listenOptionsOpen", open\)/, 'options remember being folded');
   assert.match(js, /else if \(kind === "prevPara"\) target = s\.current > para\.firstSentence \? para\.firstSentence/, 'previous paragraph first rewinds the current one');
   for (const n of ['chevrons-left', 'chevron-left', 'chevron-right', 'chevrons-right', 'sliders', 'play', 'pause']) assert.match(icons, new RegExp(`"?${n}"?: '`));
-  for (const key of ['rp.title', 'rp.prevPara', 'rp.nextSent', 'rp.mark', 'rp.options', 'rp.keys', 'rp.reading', 'rp.paused', 'rp.remember', 'rp.rememberHint', 'rp.replay', 'rp.finished', 'voice.speedDefault']) {
+  for (const key of ['rp.title', 'rp.prevPara', 'rp.nextSent', 'rp.mark', 'rp.options', 'rp.keys', 'rp.reading', 'rp.paused', 'rp.remember', 'rp.rememberHint', 'rp.resumeLast', 'rp.finished', 'voice.speedDefault']) {
     assert.equal((js.match(new RegExp(`"${key.replace(/\./g, '\\.')}":`, 'g')) || []).length, 2, `${key} in both languages`);
   }
 });
@@ -3118,6 +3118,7 @@ test('reading highlight follows the reader theme or a custom colour', () => {
   assert.equal(custom.paragraph, 'rgba(255,0,0,0.14)');
   assert.equal(R.readerScheme({ _themeColorScheme: 'dark' }), 'dark');
   assert.equal(R.readerScheme({ _theme: { background: '#111111' } }), 'dark');
+  assert.equal(R.readerScheme({ _themeColorScheme: 'light', _theme: { background: '#000' } }), 'dark', 'OLED is dark even with a light app scheme');
   assert.equal(R.readerScheme({ _theme: { background: '#f4ecd8' } }), 'light', 'sepia is light');
   assert.equal(R.readerScheme(null), 'light');
   const store = readSource('zotero-plugin/content/store.js');
@@ -5416,20 +5417,27 @@ test('Listen follows the active reader while another document has a paused sessi
   const ui = readSource('zotero-plugin/content/sidebar.js');
   const source = ui.slice(ui.indexOf('function paperSessionFor('), ui.indexOf('// Repaint the sentence', ui.indexOf('function paperSessionFor(')))
     + ui.slice(ui.indexOf('function listenState('), ui.indexOf('// ── Listen tab:', ui.indexOf('function listenState(')));
-  const previous = { page: 10 };
-  const current = { page: 2 };
+  const previous = { page: 10, itemID: 1 };
+  const current = { page: 2, itemID: 2 };
   const context = {
     paperSession: { reader: previous, key: 'first', current: 0, plan: { sentences: [{ spans: [{ pageIndex: 10 }] }] } },
     paperPreparing: null, voicePlayer: { isActive: key => key === 'first', state: { paused: true } },
     NH: { getReaderPdf: () => ({}) }, NV: { currentPageIndex: reader => reader.page },
+    Zotero: { Items: { get: id => ({ id }) } },
+    RM: { getListenBookmark: (_item, attachment) => attachment.id === current.itemID ? { sentence: 4 } : null },
+    rememberPositionEnabled: () => true,
     t: key => key, tf: (key, values) => key + ':' + values.page,
   };
   const listen = vm.runInNewContext(source + '\nlistenState;', context);
   assert.equal(listen(previous).status, 'rp.paused:11');
+  assert.equal(listen(previous).label, 'rp.play');
+  assert.equal(listen(previous).canResume, true);
   assert.equal(listen(current).status, 'rp.ready:3');
+  assert.equal(listen(current).canResume, true);
   assert.equal(listen(current).fill, 0);
   assert.equal(listen(current).canStop, false);
   assert.equal(listen(null).canNavigate, false);
+  assert.equal(listen(null).canResume, false);
   context.paperPreparing = { reader: previous };
   assert.equal(listen(current).preparing, false);
 });

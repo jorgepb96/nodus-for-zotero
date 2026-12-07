@@ -22,7 +22,6 @@
   let ACCENT = "204,41,54";
   function setAccent(rgb) { if (/^\d{1,3},\d{1,3},\d{1,3}$/.test(String(rgb))) ACCENT = String(rgb); }
   const accentA = (alpha) => "rgba(" + ACCENT + "," + alpha + ")";
-  const accentHex = () => "#" + ACCENT.split(",").map((n) => Number(n).toString(16).padStart(2, "0")).join("");
 
   const BLOCK_TAGS = new Set(["P", "H1", "H2", "H3", "H4", "H5", "H6", "LI", "BLOCKQUOTE", "DD", "DT", "FIGCAPTION", "PRE", "TD", "TH", "CAPTION"]);
   const CONTAINER_TAGS = new Set(["DIV", "SECTION", "ARTICLE", "MAIN", "BODY", "HEADER", "FOOTER"]);
@@ -362,11 +361,17 @@
   function viewport(doc) { const w = doc.defaultView; return { w: w.innerWidth, h: w.innerHeight }; }
   function isVisible(rect, vp) { return rect && rect.width + rect.height > 0 && rect.bottom > 0 && rect.right > 0 && rect.top < vp.h && rect.left < vp.w; }
 
-  // First paragraph on screen (reading starts there), else the first one.
-  function firstVisibleParagraph(session) {
-    const vp = viewport(session.doc);
-    for (const p of session.plan.paragraphs) {
-      try { if (p.block.isConnected && isVisible(p.block.getBoundingClientRect(), vp)) return p.index; } catch (e) {}
+  // A paragraph can span several EPUB pages. Locate its text in the viewport.
+  function firstVisibleSentence({ doc, plan }) {
+    const vp = viewport(doc);
+    for (const p of plan.paragraphs) {
+      try {
+        if (!p.block.isConnected || !isVisible(p.block.getBoundingClientRect(), vp) || !isRendered(p.block)) continue;
+        for (let i = p.firstSentence; i <= p.lastSentence; i++) {
+          const rects = makeRange(doc, plan.sentences[i]).getClientRects();
+          if (Array.from(rects).some((rect) => isVisible(rect, vp))) return i;
+        }
+      } catch (e) {}
     }
     return 0;
   }
@@ -488,6 +493,7 @@
   // A lilac speaker beside each paragraph on screen (redrawn as the view moves).
   function drawParagraphButtons(session, label, onClick, activeParagraph) {
     const { doc, plan } = session;
+    const color = window.NodusPaperReader.speakerColor(session.pv);
     const root = layer(doc);
     root.querySelectorAll(".nodus-read-btn").forEach((n) => n.remove());
     const vp = viewport(doc);
@@ -508,7 +514,7 @@
       btn.innerHTML = SPEAKER;
       const active = p.index === activeParagraph;
       btn.style.cssText = "position:fixed;pointer-events:auto;cursor:pointer;width:" + spot.size + "px;height:" + spot.size + "px;padding:0;border:0;border-radius:6px;display:flex;align-items:center;justify-content:center;"
-        + "color:" + accentHex() + ";background:" + (active ? accentA(0.28) : accentA(0.10)) + ";left:" + spot.left + "px;top:" + spot.top + "px;";
+        + "color:" + color + ";background:" + (active ? accentA(0.28) : accentA(0.10)) + ";left:" + spot.left + "px;top:" + spot.top + "px;";
       btn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); onClick(p.index); });
       root.appendChild(btn);
     }
@@ -704,6 +710,6 @@
     // pure (tested)
     buildDomPlan, rootParagraphs, inlineNotes, findPassage, findPassages, speakerSpot,
     // reader
-    domView, firstVisibleParagraph, highlight, reveal, drawParagraphButtons, watchLayout, clear, mark, showRange, highlightEpubPassages,
+    domView, firstVisibleSentence, highlight, reveal, drawParagraphButtons, watchLayout, clear, mark, showRange, highlightEpubPassages,
   };
 })();

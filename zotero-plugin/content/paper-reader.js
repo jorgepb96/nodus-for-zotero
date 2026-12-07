@@ -613,6 +613,12 @@
     const p = plan.paragraphs.find((x) => x.lastPage >= pageIndex);
     return p ? p.index : 0;
   }
+  function firstSentenceFrom(plan, pageIndex) {
+    const next = plan.sentences.findIndex((s) => s.spans[0]?.pageIndex >= pageIndex);
+    if (next >= 0 && plan.sentences[next].spans[0].pageIndex === pageIndex) return next;
+    const continuation = plan.sentences.findIndex((s) => s.spans.some((span) => span.pageIndex === pageIndex));
+    return continuation >= 0 ? continuation : next;
+  }
 
   // ───────────────────────────── pure: speech text ─────────────────────────────
   // What the voice is sent; the highlight keeps the page's own text.
@@ -754,15 +760,22 @@
       ? { sentence: "rgba(" + light + ",0.42)", paragraph: "rgba(" + light + ",0.13)", blend: "normal" }
       : { sentence: "rgba(" + ACCENT + ",0.32)", paragraph: "rgba(" + ACCENT + ",0.13)", blend: "multiply" };
   }
-  // Light or dark: the reader's own theme flag, else the page background.
+  // An explicit page background can differ from Zotero's own color scheme.
   function readerScheme(pv) {
     try {
-      if (pv && (pv._themeColorScheme === "dark" || pv._themeColorScheme === "light")) return pv._themeColorScheme;
       const bg = pv && pv._theme && pv._theme.background;
-      const m = /^#?([0-9a-f]{6})$/i.exec(String(bg || ""));
-      if (m) { const n = parseInt(m[1], 16); const l = 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255); return l < 110 ? "dark" : "light"; }
+      const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(bg || ""));
+      if (m) {
+        const n = parseInt(m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1], 16);
+        const l = 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255);
+        return l < 110 ? "dark" : "light";
+      }
+      if (pv && (pv._themeColorScheme === "dark" || pv._themeColorScheme === "light")) return pv._themeColorScheme;
     } catch (e) {}
     return "light";
+  }
+  function speakerColor(pv) {
+    return readerScheme(pv) === "dark" ? ACCENT_DARK_TEXT : accentHex();
   }
   // rangeRects / page data come from NodusHighlighter (shared reader math).
   function drawSpans(doc, pages, spans, cls, color, blend) {
@@ -810,7 +823,8 @@
   // Lilac speaker in the right margin of each paragraph (on pages pdf.js has laid out).
   // Speakers closer than this (px) on the same side are pushed down.
   const SPEAKER_GAP = 26;
-  function drawParagraphButtons(doc, pages, plan, label, onClick, activeParagraph) {
+  function drawParagraphButtons(doc, pages, plan, label, onClick, activeParagraph, pv) {
+    const color = speakerColor(pv);
     const columns = new Map();
     const isTwoColumns = (pageIndex, vb) => {
       if (!columns.has(pageIndex)) columns.set(pageIndex, twoColumnPage(plan.paragraphs.filter((x) => x.pageIndex === pageIndex), vb));
@@ -838,7 +852,7 @@
         }
         spots.push({ side: pos.side, top: pos.top });
         btn.style.cssText = "position:absolute;pointer-events:auto;cursor:pointer;width:22px;height:22px;padding:0;border:0;border-radius:6px;display:flex;align-items:center;justify-content:center;"
-          + "background:" + accentA(0.10) + ";color:" + accentHex() + ";transform:translate(" + pos.dx + "px,-2px);left:" + pos.left + "%;top:" + pos.top + "%;";
+          + "transform:translate(" + pos.dx + "px,-2px);left:" + pos.left + "%;top:" + pos.top + "%;";
         btn.addEventListener("mouseenter", () => { btn.style.background = accentA(0.22); });
         btn.addEventListener("mouseleave", () => { btn.style.background = p.index === btn._active ? accentA(0.28) : accentA(0.10); });
         btn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); onClick(p.index); });
@@ -846,7 +860,7 @@
       }
       btn._active = activeParagraph;
       btn.style.background = p.index === activeParagraph ? accentA(0.28) : accentA(0.10);
-      btn.style.color = accentHex();
+      btn.style.color = color;
     }
   }
   function clearAll(doc) { if (doc) for (const n of Array.from(doc.querySelectorAll("." + LAYER))) n.remove(); }
@@ -878,7 +892,7 @@
   window.NodusPaperReader = {
     setAccent,
     // pure (tested)
-    bodyFontSize, pageParagraphs, bodyParagraphs, joinAcrossPages, splitSentences, spansFor, buildReadingPlan, firstParagraphFrom, isReferencesHeading, readingColors, readerScheme, mergeDropCaps, speakerPosition, joinContinuations, twoColumnPage, headKey, speechText, romanValue, centuryValue,
+    bodyFontSize, pageParagraphs, bodyParagraphs, joinAcrossPages, splitSentences, spansFor, buildReadingPlan, firstParagraphFrom, firstSentenceFrom, isReferencesHeading, readingColors, readerScheme, speakerColor, mergeDropCaps, speakerPosition, joinContinuations, twoColumnPage, headKey, speechText, romanValue, centuryValue,
     // reader
     readerDoc, highlight, drawParagraphButtons, clearAll, setToolbarState, readerNotice,
   };
