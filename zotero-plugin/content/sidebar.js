@@ -76,7 +76,7 @@ const I18N = {
     "ol.moveUp": "Move up", "ol.moveDown": "Move down", "ol.promote": "Move up one level", "ol.demote": "Move down one level",
     "ol.changePage": "Change the page", "ol.page": "Page", "ol.pageInvalid": "Enter a page between 1 and {total}.", "ol.pageUpdated": "Page updated.",
     "ol.currentPage": "Current page", "ol.of": "of {total}", "ol.goCurrent": "Go to the section you are reading", "ol.collapse": "Hide the generation controls", "ol.expand": "Show the generation controls",
-    "ol.textModel": "Text model", "ol.searchModels": "Search text models", "ol.cancel": "Cancel",
+    "ol.textModel": "Text model", "ol.searchModels": "Search text models", "ol.search": "Search the outline…", "ol.searchClear": "Clear search", "ol.searchCount": "{shown} of {total} sections", "ol.searchNoMatch": "No section matches.", "ol.searchNoMatchHint": "Try other words or clear the search.", "ol.cancel": "Cancel",
     "ol.editHeading": "Edit", "sec.label": "Section", "sec.title": "Send only part of the document", "sec.hint": "Chat, auto-highlight and Study use the text of the selected sections.", "sec.whole": "Whole document", "sec.wholeDesc": "All of the document's text", "sec.reading": "The section you're reading", "sec.search": "Search sections", "sec.noMatch": "No section matches.", "sec.noDoc": "Open a PDF or EPUB in the reader to choose one of its sections.", "sec.unsupported": "Sections work with PDFs and EPUBs.", "sec.loading": "Reading the document's outline…", "sec.none": "This document has no outline yet. Detect it or mark its sections in Outline.", "sec.openOutline": "Open Outline", "sec.editOutline": "Edit in Outline", "sec.pages": "pp. {from}–{to}", "sec.page": "p. {from}", "ol.scopeChipEpub": "Section: {title}", "ol.scopeNoticeEpub": "The user limited this conversation to the section \"{title}\". Answer only from that section; say so if it does not cover the question.", "hl.chooseTitle": "What should be highlighted?", "hl.pickSections": "Choose one or more sections", "hl.sectionsChosen": "{n} sections selected", "hl.analyzingSections": "Reading {n} sections and highlighting their most important passages…", "hl.failed": "Auto-highlight could not start.", "hl.optDoc": "Whole document", "hl.optDocDesc": "The most important passages of the whole text.", "hl.optSection": "One or more sections", "hl.optSectionDesc": "Only the sections you choose. Fewer tokens on long documents.", "hl.optSectionNone": "This document has no outline yet: mark its sections in Outline.", "hl.optPage": "Current page", "hl.optPageDesc": "Page {page}, the one open in the reader.", "hl.optPageNone": "Open the PDF in the reader to highlight its current page.", "hl.analyzingSection": "Reading the section \"{title}\" and highlighting its most important passages…", "hl.analyzingPage": "Reading page {page} and highlighting its most important passages…", "hl.noPageText": "Page {page} has no readable text.", "ol.scopeHeading": "Work with this section", "ol.chat": "Chat about it", "ol.summary": "Summarise it", "ol.study": "Study it", "ol.listen": "Listen from here", "ol.annotations": "Annotations here",
     "sec.count": "{n} sections", "sec.pickerTitle": "Send only part of the document", "sec.pickerHint": "Choose the whole document or one or more sections. Fewer tokens, and the answer stays on what you pick.", "sec.apply": "Use this selection", "sec.noticeMulti": "The user limited this work to these sections: {titles}. Use only them; say so if they do not cover the request.",
     "ol.scopeChipMany": "Sections: {n}",
@@ -436,7 +436,7 @@ const I18N = {
     "ol.moveUp": "Subir", "ol.moveDown": "Bajar", "ol.promote": "Subir un nivel", "ol.demote": "Bajar un nivel",
     "ol.changePage": "Cambiar la página", "ol.page": "Página", "ol.pageInvalid": "Escribe una página entre 1 y {total}.", "ol.pageUpdated": "Página actualizada.",
     "ol.currentPage": "Página actual", "ol.of": "de {total}", "ol.goCurrent": "Ir a la sección que estás leyendo", "ol.collapse": "Ocultar los controles de generación", "ol.expand": "Mostrar los controles de generación",
-    "ol.textModel": "Modelo de texto", "ol.searchModels": "Buscar modelos de texto", "ol.cancel": "Cancelar",
+    "ol.textModel": "Modelo de texto", "ol.searchModels": "Buscar modelos de texto", "ol.search": "Buscar en el índice…", "ol.searchClear": "Borrar la búsqueda", "ol.searchCount": "{shown} de {total} secciones", "ol.searchNoMatch": "Ninguna sección coincide.", "ol.searchNoMatchHint": "Prueba con otras palabras o borra la búsqueda.", "ol.cancel": "Cancelar",
     "ol.editHeading": "Editar", "sec.label": "Sección", "sec.title": "Enviar solo una parte del documento", "sec.hint": "El chat, el auto-subrayado y Estudio usan el texto de las secciones elegidas.", "sec.whole": "Documento entero", "sec.wholeDesc": "Todo el texto del documento", "sec.reading": "La sección que estás leyendo", "sec.search": "Buscar secciones", "sec.noMatch": "Ninguna sección coincide.", "sec.noDoc": "Abre un PDF o un EPUB en el lector para elegir una de sus secciones.", "sec.unsupported": "Las secciones funcionan con PDF y EPUB.", "sec.loading": "Leyendo el índice del documento…", "sec.none": "Este documento aún no tiene índice. Detéctalo o marca sus secciones en Índice.", "sec.openOutline": "Abrir Índice", "sec.editOutline": "Editar en Índice", "sec.pages": "pp. {from}–{to}", "sec.page": "p. {from}", "ol.scopeChipEpub": "Sección: {title}", "ol.scopeNoticeEpub": "El usuario ha limitado esta conversación a la sección «{title}». Responde solo con esa sección; dilo si no cubre la pregunta.", "hl.chooseTitle": "¿Qué quieres subrayar?", "hl.pickSections": "Elige una o varias secciones", "hl.sectionsChosen": "{n} secciones elegidas", "hl.analyzingSections": "Leyendo {n} secciones y subrayando sus pasajes más importantes…", "hl.failed": "No se pudo iniciar el subrayado automático.", "hl.optDoc": "Documento entero", "hl.optDocDesc": "Los pasajes más importantes de todo el texto.", "hl.optSection": "Una o varias secciones", "hl.optSectionDesc": "Solo las secciones que elijas. Menos tokens en documentos largos.", "hl.optSectionNone": "Este documento aún no tiene índice: marca sus secciones en Índice.", "hl.optPage": "Página actual", "hl.optPageDesc": "La página {page}, la que tienes abierta en el lector.", "hl.optPageNone": "Abre el PDF en el lector para subrayar su página actual.", "hl.analyzingSection": "Leyendo la sección «{title}» y subrayando sus pasajes más importantes…", "hl.analyzingPage": "Leyendo la página {page} y subrayando sus pasajes más importantes…", "hl.noPageText": "La página {page} no tiene texto legible.", "ol.scopeHeading": "Trabajar con esta sección", "ol.chat": "Chatear sobre ella", "ol.summary": "Resumirla", "ol.study": "Estudiarla", "ol.listen": "Escuchar desde aquí", "ol.annotations": "Anotaciones aquí",
     "sec.count": "{n} secciones", "sec.pickerTitle": "Enviar solo una parte del documento", "sec.pickerHint": "Elige el documento entero o una o varias secciones. Menos tokens y la respuesta se ciñe a lo que elijas.", "sec.apply": "Usar esta selección", "sec.noticeMulti": "El usuario ha limitado este trabajo a estas secciones: {titles}. Usa solo ese texto; dilo si no cubre la petición.",
     "ol.scopeChipMany": "Secciones: {n}",
@@ -11308,7 +11308,7 @@ function outlineView(doc) {
     mode: "structural", totalPages: doc ? outlineReaderPageCount(doc.reader) : 0,
     pageLabels: [], page: -1, activeIndex: -1,
     busy: null, status: "", progress: 0, waiting: false, error: "", saved: false, writing: false,
-    collapsed: false, collapsedIds: new Set(), renameId: null, pageEditId: null,
+    collapsed: false, collapsedIds: new Set(), renameId: null, pageEditId: null, search: "",
     menuId: null, dragId: null, lastScrollAt: 0,
     proposal: false, detectionAbort: null,
     detection: { status: "idle", progress: 0, total: 0, reliable: false, confidence: 0, error: "" },
@@ -11896,6 +11896,7 @@ function renderOutlineAll() {
     const page = outlinePageInfo().index;
     if (page >= 0) outlineState.activeIndex = NO.activeIndex(entries, page);
   }
+  renderOutlineSearch();
   renderOutlineStatus();
   renderOutlineDetection();
   renderOutlineProposal();
@@ -11903,6 +11904,63 @@ function renderOutlineAll() {
   renderOutlineTree();
   renderOutlineControls();
   updateOutlinePage();
+}
+
+// ── search ───────────────────────────────────────────────────────────────────
+// Case, accents and punctuation do not matter, and every word of the query must
+// appear in the heading ("guerra madrid" finds "De las puertas… Madrid"). The
+// ancestors of a match stay in the tree so the result keeps its place in the
+// hierarchy; the rest of the branches get out of the way while searching.
+function outlineFold(value) {
+  return String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+function outlineSearchTerms(query) {
+  return outlineFold(query).split(/\s+/).filter(Boolean);
+}
+function outlineSearchResult() {
+  const entries = outlineState.data && Array.isArray(outlineState.data.entries) ? outlineState.data.entries : [];
+  const terms = outlineSearchTerms(outlineState.search);
+  if (!terms.length || !entries.length) return null;
+  const keep = new Set();
+  let matched = 0;
+  let firstIndex = -1;
+  for (let i = 0; i < entries.length; i++) {
+    const title = outlineFold(entries[i].title);
+    if (!terms.every((term) => title.includes(term))) continue;
+    matched++;
+    if (firstIndex < 0) firstIndex = i;
+    keep.add(i);
+    let level = Number(entries[i].level) || 0;
+    for (let j = i - 1; j >= 0 && level > 0; j--) {
+      const above = Number(entries[j].level) || 0;
+      if (above < level) { keep.add(j); level = above; }
+    }
+  }
+  const rows = NO.rows(entries, new Set()).filter((row) => keep.has(row.index))
+    .map((row) => Object.assign({}, row, { hasChildren: false, expanded: false }));
+  return { matched, total: entries.length, firstIndex, rows };
+}
+function renderOutlineSearch() {
+  const box = $("#nd-ol-search");
+  const input = $("#nd-ol-search-input");
+  const clear = $("#nd-ol-search-clear");
+  const entries = outlineState.data && Array.isArray(outlineState.data.entries) ? outlineState.data.entries : [];
+  if (!entries.length) outlineState.search = "";
+  const query = outlineState.search || "";
+  if (box) box.hidden = !entries.length;
+  if (input && input.value !== query) input.value = query;
+  if (clear) clear.hidden = !query;
+}
+function outlineClearSearch(focus) {
+  outlineState.search = "";
+  renderOutlineSearch();
+  renderOutlineStatus();
+  renderOutlineTree();
+  if (focus) {
+    const input = $("#nd-ol-search-input");
+    if (input) { try { input.focus(); } catch (e) {} }
+  }
 }
 
 // ── status bar and empty area ────────────────────────────────────────────────
@@ -11945,9 +12003,11 @@ function renderOutlineStatus() {
   const regen = $("#nd-ol-regen");
   const locate = $("#nd-ol-locate");
   const entries = data && Array.isArray(data.entries) ? data.entries : [];
+  const search = outlineSearchResult();
   if (count) {
     if (outlineState.busy) count.textContent = t("ol.generating");
     else if (!entries.length && outlineState.detection.status === "running") count.textContent = t("ol.detectingShort");
+    else if (search) count.textContent = tf("ol.searchCount", { shown: search.matched, total: search.total }) + " · " + outlineTypeLabel(data.mode);
     else if (entries.length) count.textContent = outlineCountText(data) + " · " + outlineTypeLabel(data.mode);
     else count.textContent = outlineTypeLabel(outlineState.mode);
   }
@@ -12047,7 +12107,9 @@ function outlineApplyActive(silent) {
 }
 function renderOutlineTree() {
   const view = outlineState;
+  const search = outlineSearchResult();
   const editable = !view.busy;
+  const draggable = editable && !search;
   const host = $("#nd-ol-tree");
   if (!host) return;
   host.innerHTML = "";
@@ -12055,8 +12117,11 @@ function renderOutlineTree() {
   const entries = data && Array.isArray(data.entries) ? data.entries : [];
   const add = $("#nd-ol-add");
   if (add) add.classList.toggle("nd-ol-add--empty", !entries.length);
+  const noResults = $("#nd-ol-noresults");
+  host.hidden = !!(search && !search.matched);
+  if (noResults) noResults.hidden = !(search && !search.matched);
   if (!entries.length) return;
-  const visible = NO.rows(entries, outlineState.collapsedIds);
+  const visible = search ? search.rows : NO.rows(entries, outlineState.collapsedIds);
   const fragment = document.createDocumentFragment();
   for (const row of visible) {
     const entry = row.entry;
@@ -12069,7 +12134,7 @@ function renderOutlineTree() {
     node.setAttribute("aria-level", String(row.depth + 1));
     if (row.hasChildren) node.setAttribute("aria-expanded", row.expanded ? "true" : "false");
     if (row.index === outlineState.activeIndex) { node.classList.add("nd-ol-row--active"); node.setAttribute("aria-current", "location"); }
-    node.draggable = editable;
+    node.draggable = draggable;
 
     const chev = el("button", "nd-ol-chev " + (row.hasChildren ? (row.expanded ? "nd-ol-chev--open" : "nd-ol-chev--closed") : "nd-ol-chev--none"));
     chev.type = "button";
@@ -13116,6 +13181,39 @@ function renderOutlineControls() {
 }
 
 // ── wiring ───────────────────────────────────────────────────────────────────
+function wireOutlineSearch() {
+  const input = $("#nd-ol-search-input");
+  const clear = $("#nd-ol-search-clear");
+  if (!input) return;
+  const apply = () => {
+    outlineState.search = input.value;
+    renderOutlineSearch();
+    renderOutlineStatus();
+    renderOutlineTree();
+  };
+  const reset = () => outlineClearSearch(true);
+  input.addEventListener("input", apply);
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && input.value) { event.preventDefault(); event.stopPropagation(); reset(); return; }
+    if (event.key === "Enter") {
+      const search = outlineSearchResult();
+      const entry = search && outlineState.data && outlineState.data.entries[search.firstIndex];
+      if (!entry) return;
+      event.preventDefault();
+      outlineNavigate(entry).catch(logOutline);
+      return;
+    }
+    if (event.key === "ArrowDown") {
+      const search = outlineSearchResult();
+      const match = search && search.firstIndex >= 0 ? $('#nd-ol-tree .nd-ol-row[data-index="' + search.firstIndex + '"]') : null;
+      const row = match || $("#nd-ol-tree .nd-ol-row");
+      if (!row) return;
+      event.preventDefault();
+      try { row.focus(); } catch (e) {}
+    }
+  });
+  if (clear) clear.addEventListener("click", reset);
+}
 function wireOutline() {
   if (!NO || !outlineStore) return;
   wireDocCard("#nd-ol-doc");
@@ -13128,9 +13226,13 @@ function wireOutline() {
   set("#nd-ol-add .nd-ol-add-ico", "plus", 14);
   set("#nd-ol-empty .nd-ol-empty-ico", "outline", 34);
   set("#nd-ol-detect .nd-ol-detect-ico", "search", 14);
+  set("#nd-ol-search .nd-ol-search-ico", "search", 14);
+  set("#nd-ol-search-clear", "x", 13);
+  set("#nd-ol-noresults .nd-ol-noresults-ico", "search", 22);
   set("#nd-ol-proposal .nd-ol-proposal-ico", "outline", 15);
   set("#nd-ol-saved .nd-ol-saved-ico", "check", 13);
   set("#nd-ol-collapsed .nd-ol-collapsed-ico", "check", 14);
+  wireOutlineSearch();
   const generate = $("#nd-ol-generate");
   if (generate) generate.addEventListener("click", () => outlineGenerate().catch(logOutline));
   const accept = $("#nd-ol-accept");
@@ -13140,9 +13242,17 @@ function wireOutline() {
   const cancel = $("#nd-ol-cancel");
   if (cancel) cancel.addEventListener("click", () => { if (outlineState.busy) { try { outlineState.busy.abort(); } catch (e) {} } });
   const add = $("#nd-ol-add");
-  if (add) add.addEventListener("click", () => outlineAdd({}).catch(logOutline));
+  if (add) add.addEventListener("click", () => {
+    // A section added while filtering could fall outside the results: clear it first.
+    if (outlineSearchTerms(outlineState.search).length) outlineClearSearch(false);
+    outlineAdd({}).catch(logOutline);
+  });
   const locate = $("#nd-ol-locate");
-  if (locate) locate.addEventListener("click", () => outlineRevealActive());
+  if (locate) locate.addEventListener("click", () => {
+    // The section being read may be filtered out: show the whole tree, then go to it.
+    if (outlineSearchTerms(outlineState.search).length) outlineClearSearch(false);
+    outlineRevealActive();
+  });
   const regen = $("#nd-ol-regen");
   if (regen) regen.addEventListener("click", () => outlineGenerate().catch(logOutline));
   const collapse = $("#nd-ol-collapse");

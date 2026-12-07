@@ -1621,6 +1621,23 @@ input.nd-cn-input { min-height: 34px; resize: none; }
 .nd-ol-statusbtn { width: 24px; height: 24px; flex: 0 0 auto; }
 .nd-ol-statusbtn:disabled { opacity: .45; }
 .nd-ol-spacer { flex: 1 1 auto; min-width: 0; }
+/* Search: the same box as Settings' search, kept above the tree while it scrolls. */
+.nd-ol-search { position: relative; display: flex; align-items: center; flex: 0 0 auto; margin: 8px 12px 0; }
+.nd-ol-search-ico { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); display: inline-flex; color: var(--nd-muted); pointer-events: none; }
+.nd-ol-search-ico svg { width: 14px; height: 14px; }
+.nd-ol-search input {
+  flex: 1 1 auto; width: 100%; min-width: 0; box-sizing: border-box; min-height: 32px;
+  padding: 6px 31px 6px 31px; border: 1px solid var(--nd-border); border-radius: 9px;
+  background: var(--nd-bg); color: var(--nd-fg); font: inherit; font-size: 12.5px; outline: none; appearance: none;
+}
+.nd-ol-search input:focus { border-color: var(--nd-accent); box-shadow: 0 0 0 2px var(--nd-accent-soft); }
+.nd-ol-search input::-webkit-search-cancel-button { display: none; }
+.nd-ol-search-x {
+  position: absolute; right: 7px; top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; justify-content: center; width: 21px; height: 21px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--nd-muted); cursor: pointer; padding: 0;
+}
+.nd-ol-search-x:hover { background: var(--nd-accent-soft); color: var(--nd-accent-text); }
 .nd-ol-scroll { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 6px 8px 12px; }
 .nd-ol-tree { display: flex; flex-direction: column; gap: 1px; }
 .nd-ol-row {
@@ -1695,6 +1712,15 @@ input.nd-cn-input { min-height: 34px; resize: none; }
 .nd-ol-empty-title { margin: 0; font-size: 14px; font-weight: 700; color: var(--nd-fg); }
 .nd-ol-empty-text { margin: 0; max-width: 280px; font-size: 12px; line-height: 1.5; }
 .nd-ol-empty-hint { margin: 2px 0 0; max-width: 280px; font-size: 11px; line-height: 1.45; opacity: .85; }
+.nd-ol-noresults {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  padding: 22px 16px; text-align: center; color: var(--nd-muted);
+  font-size: 12px; line-height: 1.45;
+}
+.nd-ol-noresults-ico { display: inline-flex; color: var(--nd-muted); opacity: .75; margin-bottom: 1px; }
+.nd-ol-noresults-ico svg { width: 22px; height: 22px; }
+.nd-ol-noresults-title { font-weight: 650; color: var(--nd-fg); }
+.nd-ol-noresults-hint { max-width: 250px; font-size: 11px; opacity: .85; }
 .nd-ol-foot {
   position: relative; flex: 0 0 auto; border-top: 1px solid var(--nd-border);
   background: var(--nd-bg); padding: 6px 12px 10px; box-shadow: 0 -6px 16px rgba(0,0,0,0.04);
