@@ -1580,6 +1580,13 @@ input.nd-cn-input { min-height: 34px; resize: none; }
 #nd-reading-undo { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 #nd-reading-undo .nd-btn-ico { display: inline-flex; }
 .nd-reading-actions [aria-pressed="true"] { color: var(--nd-accent-text); background: var(--nd-accent-soft); }
+/* A read document keeps its marked state visible: a filled, bordered action, not a
+   dimmed disabled button. The variables also carry the dark-mode accent. */
+#nd-reading-mark-read[aria-pressed="true"] { color: var(--nd-accent-text); background: var(--nd-accent-soft); border-color: var(--nd-accent); font-weight: 700; }
+#nd-reading-mark-read[aria-pressed="true"]:disabled { opacity: 1; cursor: default; }
+@media (prefers-color-scheme: dark) {
+  #nd-reading-mark-read[aria-pressed="true"] { color: var(--nd-accent-dark-text); background: rgba(var(--nd-accent-rgb), 0.24); border-color: var(--nd-accent-line); }
+}
 /* The reading actions: icon and a short name while the whole row fits; icons only
    (fitReadingActions adds --compact) when it does not. Always one row. The action and
    the document title are in the tooltip and the accessible name. */

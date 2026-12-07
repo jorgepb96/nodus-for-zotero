@@ -2067,12 +2067,19 @@ function syncReadingMarkButton() {
   const button = $("#nd-reading-mark-read");
   if (!button) return;
   const item = readerDocumentItem();
-  button.disabled = !item;
-  // The button is icon-only: keep the action and the document in the native tooltip,
-  // which is also its accessible name.
-  const label = t("reading.markRead");
+  const reference = item && RM && RM.enabled ? RM.reference(item, true) : null;
+  let read = false;
+  try { read = !!(reference && RM.getRecord(`${reference.libraryID}:${reference.key}`).status === "read"); } catch (e) {}
+  button.disabled = !item || read;
+  button.setAttribute("aria-pressed", String(read));
+  // "Leído" stays visibly marked (and is not dimmed by the disabled rule); an unread
+  // document shows "Leer" and the ordinary ghost style.
+  const label = t(read ? "reading.markedRead" : "reading.markRead");
   button.title = item ? label + " · " + item.getDisplayTitle() : label;
   button.setAttribute("aria-label", button.title);
+  const text = button.querySelector(".nd-reading-act-label");
+  const word = t(read ? "reading.markedReadShort" : "reading.markReadShort");
+  if (text && text.textContent !== word) { text.textContent = word; text.setAttribute("data-i18n", read ? "reading.markedReadShort" : "reading.markReadShort"); fitReadingActions(); }
   syncReadingQueueButton();
 }
 // The queue shown in the Reading tab (current or library), from the last render.
@@ -2402,7 +2409,7 @@ function wireReadingManager() {
     const item = readerDocumentItem();
     if (!item) return;
     Promise.resolve().then(() => RM.setStatus([item], "read"))
-      .then(() => showToast(t("reading.markedRead")))
+      .then(() => { syncReadingMarkButton(); showToast(t("reading.markedRead")); })
       .catch((error) => { Zotero.logError(error); RM.notice(RM.tr("error")); });
   };
   const unsubscribe = RM.subscribe(change => {
