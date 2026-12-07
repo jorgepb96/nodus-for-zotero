@@ -3063,7 +3063,6 @@ test('listen balloon: transport, status, options and keyboard in the reader', ()
   assert.match(js, /range\.min = "0\.5"; range\.max = "4"; range\.step = "0\.05";/, 'speed 0.50–4.00 in 0.05 steps');
   assert.match(js, /voicePlayer\.setRate\(readerSpeed\)/, 'speed applies while reading');
   assert.match(js, /onPause: \(\) => saveListenBookmark\(session\)/, 'pausing from either control saves the sentence and its bookmark');
-  assert.match(js, /else togglePaperReading\(null, null, reader\)/, 'play starts at the current page even after a pause');
   assert.match(js, /resume\.onclick = \(\) => resumePaperReading\(reader\)/, 'the balloon has a separate resume control');
   assert.match(js, /on\("#nd-lp-resume", \(\) => resumePaperReading\(\)\)/, 'the sidebar has a separate resume control');
   assert.match(js, /e\.key === " " && !e\.target\.closest\("#nodus-rp-resume"\)\) \{ e\.preventDefault\(\); play\.click\(\); \}/);
@@ -5416,23 +5415,32 @@ test('automatic preparation: an explicit model switch cancels automatic warmup b
 test('Listen follows the active reader while another document has a paused session', () => {
   const ui = readSource('zotero-plugin/content/sidebar.js');
   const source = ui.slice(ui.indexOf('function paperSessionFor('), ui.indexOf('// Repaint the sentence', ui.indexOf('function paperSessionFor(')))
+    + ui.slice(ui.indexOf('function playPausePaper('), ui.indexOf('function resumePaperReading('))
     + ui.slice(ui.indexOf('function listenState('), ui.indexOf('// ── Listen tab:', ui.indexOf('function listenState(')));
   const previous = { page: 10, itemID: 1 };
   const current = { page: 2, itemID: 2 };
+  const playback = [];
   const context = {
     paperSession: { reader: previous, key: 'first', current: 0, plan: { sentences: [{ spans: [{ pageIndex: 10 }] }] } },
-    paperPreparing: null, voicePlayer: { isActive: key => key === 'first', state: { paused: true } },
+    paperPreparing: null,
+    voicePlayer: {
+      isActive: key => key === 'first', state: { paused: true },
+      resume: () => playback.push('resume'), pause: () => playback.push('pause'),
+    },
+    togglePaperReading: async (...args) => { playback.push(args); },
+    logPosters: () => {},
     NH: { getReaderPdf: () => ({}) }, NV: { currentPageIndex: reader => reader.page },
     Zotero: { Items: { get: id => ({ id }) } },
     RM: { getListenBookmark: (_item, attachment) => attachment.id === current.itemID ? { sentence: 4 } : null },
     rememberPositionEnabled: () => true,
     t: key => key, tf: (key, values) => key + ':' + values.page,
   };
-  const listen = vm.runInNewContext(source + '\nlistenState;', context);
+  const { listenState: listen, playPausePaper } = vm.runInNewContext(source + '\n({ listenState, playPausePaper });', context);
   assert.equal(listen(previous).status, 'rp.paused:11');
-  assert.equal(listen(previous).label, 'rp.play');
+  assert.equal(listen(previous).label, 'rp.resume');
   assert.equal(listen(previous).canResume, true);
   assert.equal(listen(current).status, 'rp.ready:3');
+  assert.equal(listen(current).label, 'rp.play');
   assert.equal(listen(current).canResume, true);
   assert.equal(listen(current).fill, 0);
   assert.equal(listen(current).canStop, false);
@@ -5440,6 +5448,12 @@ test('Listen follows the active reader while another document has a paused sessi
   assert.equal(listen(null).canResume, false);
   context.paperPreparing = { reader: previous };
   assert.equal(listen(current).preparing, false);
+  context.paperPreparing = null;
+  playPausePaper(previous);
+  context.voicePlayer.state.paused = false;
+  playPausePaper(previous);
+  playPausePaper(current);
+  assert.deepEqual(playback, ['resume', 'pause', [null, null, current]]);
 });
 
 // ─────────────────────────────────────────── Outline (Índice)

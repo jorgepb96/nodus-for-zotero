@@ -6415,11 +6415,15 @@ async function toggleReaderPanel() {
   try { play.focus(); } catch (e) {}
 }
 // ── Shared by the listen balloon and the Listen tab ──
-// Pause running audio or start again from the current page.
+// Pause or resume this session. A new session starts from the current page.
 function playPausePaper(reader) {
   const session = paperSessionFor(reader);
-  if (session && voicePlayer.isActive(session.key) && !voicePlayer.state.paused) voicePlayer.pause();
-  else togglePaperReading(null, null, reader).catch(logPosters);
+  if (!session || !voicePlayer.isActive(session.key)) {
+    togglePaperReading(null, null, reader).catch(logPosters);
+    return;
+  }
+  if (voicePlayer.state.paused) voicePlayer.resume();
+  else voicePlayer.pause();
 }
 function resumePaperReading(reader = activeReader()) {
   if (!reader || paperPreparing?.reader === reader) return;
@@ -6522,7 +6526,7 @@ function listenState(reader) {
   return {
     preparing,
     playIcon: active && !paused ? "pause" : "play",
-    label: active && !paused ? t("rp.pause") : t("rp.play"),
+    label: paused ? t("rp.resume") : active ? t("rp.pause") : t("rp.play"),
     status: finished ? t("rp.finished")
       : preparing ? t("rp.preparing")
       : active && st.phase === "starting" ? t("rp.generating")
