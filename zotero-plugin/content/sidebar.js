@@ -391,6 +391,8 @@ const I18N = {
     "meta.title": "Document details", "meta.open": "View metadata", "meta.reorder": "Drag to reorder", "meta.hint": "Drag a field to change the order of the metadata.", "meta.titleField": "Title", "meta.save": "Save changes", "meta.edit": "Edit", "meta.readHint": "Read-only. Click Edit to change the metadata.", "meta.copy": "Copy", "meta.copied": "Copied", "meta.copyFailed": "Could not copy the value.", "meta.saved": "Saved in Zotero.", "meta.saveFailed": "Could not save: {error}", "meta.discard": "Discard the changes to the metadata?", "meta.discardOk": "Discard", "meta.kind": "Type", "meta.creators": "Creators", "meta.tags": "Tags", "meta.close": "Close", "meta.empty": "No metadata to show.",
     "msg.copy": "Copy", "msg.edit": "Edit & resend", "msg.regenerate": "Regenerate",
     "msg.saveNote": "Save as note", "msg.toCanvas": "Add to Research Canvas", "cn.toCanvas": "Add to Research Canvas", "pt.toCanvas": "Add to Research Canvas", "msg.toNotepad": "Add to Notepad", "msg.noteSaved": "Response saved as a Zotero note ✓", "msg.noteTitle": "Nodus — {title}",
+    "chatSel.quote": "Quote as a reference", "chatSel.temp": "Temporary chat", "chatSel.highlight": "Highlight in yellow", "chatHl.remove": "Remove highlight", "chatHl.overlap": "Part of that text is already highlighted.", "chatHl.click": "Change the colour or remove this highlight",
+    "temp.title": "Temporary chat", "temp.subtitle": "Not saved in the history. It continues from this chat’s context.", "temp.placeholder": "Follow-up question…", "temp.intro": "Ask a follow-up without adding it to the conversation.", "temp.failed": "Temporary chat: {error}", "temp.working": "Answering…", "temp.empty": "The model returned an empty answer.", "temp.cancelled": "Cancelled.", "chatSel.toolbar": "Text selection",
     "reasoning.title": "Thinking / reasoning effort (if the model supports it)",
     "reasoning.default": "Auto", "reasoning.off": "Off", "reasoning.low": "Low", "reasoning.medium": "Medium", "reasoning.high": "High",
     "hl.btn": "Auto-highlight the document", "hl.title": "Auto-highlight colors", "hl.high": "Very important", "hl.medium": "Important",
@@ -751,6 +753,8 @@ const I18N = {
     "meta.title": "Detalles del documento", "meta.open": "Ver metadatos", "meta.reorder": "Arrastra para reordenar", "meta.hint": "Arrastra un campo para cambiar el orden de los metadatos.", "meta.titleField": "Título", "meta.save": "Guardar cambios", "meta.edit": "Editar", "meta.readHint": "Solo lectura. Pulsa Editar para cambiar los metadatos.", "meta.copy": "Copiar", "meta.copied": "Copiado", "meta.copyFailed": "No se pudo copiar el valor.", "meta.saved": "Guardado en Zotero.", "meta.saveFailed": "No se pudo guardar: {error}", "meta.discard": "¿Descartar los cambios de los metadatos?", "meta.discardOk": "Descartar", "meta.kind": "Tipo", "meta.creators": "Autores", "meta.tags": "Etiquetas", "meta.close": "Cerrar", "meta.empty": "No hay metadatos que mostrar.",
     "msg.copy": "Copiar", "msg.edit": "Editar y reenviar", "msg.regenerate": "Regenerar",
     "msg.saveNote": "Guardar como nota", "msg.toCanvas": "Añadir a Research Canvas", "cn.toCanvas": "Añadir a Research Canvas", "pt.toCanvas": "Añadir a Research Canvas", "msg.toNotepad": "Añadir al Cuaderno", "msg.noteSaved": "Respuesta guardada como nota de Zotero ✓", "msg.noteTitle": "Nodus — {title}",
+    "chatSel.quote": "Citar como referencia", "chatSel.temp": "Chat temporal", "chatSel.highlight": "Resaltar en amarillo", "chatHl.remove": "Quitar el resaltado", "chatHl.overlap": "Parte de ese texto ya está resaltado.", "chatHl.click": "Cambiar el color o quitar este resaltado",
+    "temp.title": "Chat temporal", "temp.subtitle": "No se guarda en el historial. Continúa con el contexto de este chat.", "temp.placeholder": "Pregunta de seguimiento…", "temp.intro": "Haz una pregunta de seguimiento sin añadirla a la conversación.", "temp.failed": "Chat temporal: {error}", "temp.working": "Respondiendo…", "temp.empty": "El modelo devolvió una respuesta vacía.", "temp.cancelled": "Cancelado.", "chatSel.toolbar": "Selección de texto",
     "reasoning.title": "Razonamiento / esfuerzo de pensamiento (si el modelo lo permite)",
     "reasoning.default": "Auto", "reasoning.off": "No", "reasoning.low": "Bajo", "reasoning.medium": "Medio", "reasoning.high": "Alto",
     "hl.btn": "Auto-subrayar el documento", "hl.title": "Colores de auto-subrayado", "hl.high": "Muy importante", "hl.medium": "Importante",
@@ -3361,6 +3365,7 @@ function scheduleChatScrollbarSync() {
 // pass no index and get their actions attached on completion.
 function addMessage(role, text, index) {
   const wrap = el("div", "nd-msg nd-msg--" + role);
+  if (index != null) wrap.setAttribute("data-message-index", String(index));
   wrap.appendChild(el("div", "nd-who", role === "user" ? t("you") : t("nodus")));
   const body = el("div", "nd-body"); body.textContent = text; wrap.appendChild(body);
   if (index != null) attachMessageActions(wrap, role, index, text);
@@ -3400,6 +3405,7 @@ function wireScrollAnchor() {
   }).observe(box, { childList: true, subtree: true, characterData: true });
 }
 function attachMessageActions(wrap, role, index, rawText) {
+  wrap.setAttribute("data-message-index", String(index));
   const row = el("div", "nd-msg-actions");
   const copy = el("button", "nd-msg-act"); copy.innerHTML = ico("copy", 14); copy.title = t("msg.copy");
   copy.addEventListener("click", () => { if (copyToClipboard(rawText)) { copy.innerHTML = ico("check", 14); setTimeout(() => { copy.innerHTML = ico("copy", 14); }, 1200); } });
@@ -3445,6 +3451,388 @@ function attachMessageActions(wrap, role, index, rawText) {
   const audit = wrap.querySelector(":scope > .nd-audit-btn"); if (audit) row.insertBefore(audit, row.firstChild);
   wrap.appendChild(row);
 }
+// ── Chat text selection, highlights and temporary follow-up chat ────────────
+// Selecting text in an answer or a question opens a small floating strip. It
+// can quote the text into the composer, open a temporary chat that is never
+// persisted, or highlight the selection in Zotero's yellow. Clicking a
+// highlight reopens the strip with Zotero's colour swatches and a remove action.
+let chatFloatbar = null;
+let temporaryChat = null;
+
+function applyChatHighlights(body, highlights) {
+  if (!body || !Array.isArray(highlights) || !highlights.length) return;
+  const doc = body.ownerDocument || document;
+  const walker = doc.createTreeWalker(body, 4, null);
+  const nodes = [];
+  let total = 0;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const length = node.data.length;
+    if (!length) continue;
+    nodes.push({ node, start: total, end: total + length });
+    total += length;
+  }
+  if (!total) return;
+  const segments = [];
+  highlights.forEach((mark, index) => {
+    const start = Math.max(0, Number(mark && mark.start) || 0);
+    const end = Math.min(total, Number(mark && mark.end) || 0);
+    const color = String(mark && mark.color || "#ffd400");
+    if (end <= start) return;
+    for (const item of nodes) {
+      const from = Math.max(start, item.start), to = Math.min(end, item.end);
+      if (to <= from) continue;
+      segments.push({ node: item.node, start: from - item.start, end: to - item.start, index, color });
+    }
+  });
+  // Work backwards so splitting a text node never changes an earlier offset.
+  segments.sort((a, b) => b.start - a.start || b.end - a.end);
+  for (const segment of segments) {
+    let node = segment.node;
+    if (!node.parentNode) continue;
+    if (segment.start > 0) node = node.splitText(segment.start);
+    const length = segment.end - segment.start;
+    if (length < node.length) node.splitText(length);
+    const mark = doc.createElement("mark");
+    mark.className = "nd-chat-hl";
+    mark.setAttribute("data-chat-hl", String(segment.index));
+    mark.style.backgroundColor = segment.color;
+    mark.title = t("chatHl.click");
+    node.parentNode.insertBefore(mark, node);
+    mark.appendChild(node);
+  }
+}
+
+function rerenderChatMessageBody(index) {
+  const msg = state.conv && state.conv.messages[index];
+  const wrap = messagesEl() && messagesEl().querySelector('.nd-msg[data-message-index="' + Number(index) + '"]');
+  const body = wrap && wrap.querySelector(".nd-body");
+  if (!msg || !body) return;
+  body.innerHTML = "";
+  body.classList.toggle("nd-md", msg.role === "assistant");
+  if (msg.role === "assistant") { body.setAttribute("data-raw", msg.content); renderRich(body, msg.content); }
+  else body.textContent = msg.content;
+  applyChatHighlights(body, msg.highlights);
+}
+
+function persistChatHighlights() {
+  if (!state.conv) return;
+  persistConv().catch((e) => { try { Zotero.logError(e); } catch (x) {} });
+}
+
+function chatTextOffset(body, container, offset) {
+  const doc = body.ownerDocument || document;
+  try {
+    const range = doc.createRange();
+    range.selectNodeContents(body);
+    range.setEnd(container, offset);
+    return range.toString().length;
+  } catch (e) { return -1; }
+}
+
+function chatBodyForNode(node) {
+  const element = node && (node.nodeType === 1 ? node : node.parentElement);
+  const body = element && element.closest ? element.closest(".nd-body") : null;
+  return body && body.closest("#nd-messages") ? body : null;
+}
+
+function chatMessageIndexForNode(node) {
+  const body = chatBodyForNode(node);
+  const wrap = body && body.closest(".nd-msg");
+  const index = Number(wrap && wrap.getAttribute("data-message-index"));
+  return Number.isInteger(index) && index >= 0 ? index : -1;
+}
+
+function chatSelectionData() {
+  const selection = window.getSelection && window.getSelection();
+  if (!selection || selection.isCollapsed || !selection.rangeCount) return null;
+  const range = selection.getRangeAt(0);
+  const body = chatBodyForNode(range.startContainer);
+  if (!body || body !== chatBodyForNode(range.endContainer)) return null;
+  const index = chatMessageIndexForNode(range.startContainer);
+  if (index < 0 || !state.conv || !state.conv.messages[index]) return null;
+  const text = range.toString().replace(/\s+/g, " ").trim();
+  if (!text) return null;
+  const start = chatTextOffset(body, range.startContainer, range.startOffset);
+  const end = chatTextOffset(body, range.endContainer, range.endOffset);
+  if (start < 0 || end <= start) return null;
+  const rect = range.getBoundingClientRect();
+  if (!rect || (!rect.width && !rect.height)) return null;
+  return { body, index, text, start, end, rect };
+}
+
+function clearChatSelection() {
+  try { window.getSelection().removeAllRanges(); } catch (e) {}
+}
+
+function hideChatFloatbar() {
+  const bar = $("#nd-chat-floatbar");
+  if (bar) { bar.hidden = true; bar.innerHTML = ""; }
+  chatFloatbar = null;
+}
+
+function chatFloatButton(icon, label, run, extraClass) {
+  const button = el("button", "nd-chat-floatbtn" + (extraClass ? " " + extraClass : ""));
+  button.type = "button";
+  button.innerHTML = ico(icon, 15);
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.addEventListener("mousedown", (event) => event.preventDefault());
+  button.addEventListener("click", run);
+  return button;
+}
+
+function showChatFloatbar(contents, rect, label, kind, data) {
+  const bar = $("#nd-chat-floatbar");
+  if (!bar) return;
+  bar.innerHTML = "";
+  bar.className = "nd-chat-floatbar" + (kind === "highlight" ? " nd-chat-floatbar--colors" : "");
+  bar.setAttribute("aria-label", label);
+  bar.setAttribute("role", "toolbar");
+  for (const node of contents) bar.appendChild(node);
+  bar.hidden = false;
+  bar.style.visibility = "hidden";
+  const box = bar.getBoundingClientRect();
+  const margin = 6, gap = 8;
+  let left = rect.left + rect.width / 2 - box.width / 2;
+  left = Math.max(margin, Math.min(left, window.innerWidth - box.width - margin));
+  let top = rect.top - box.height - gap;
+  if (top < margin) top = rect.bottom + gap;
+  bar.style.left = Math.round(left) + "px";
+  bar.style.top = Math.round(top) + "px";
+  bar.style.visibility = "visible";
+  chatFloatbar = { kind, data };
+}
+
+function insertChatQuote(value) {
+  const text = String(value || "").replace(/\s+/g, " ").trim();
+  if (!text) return;
+  const input = $("#nd-input");
+  if (!input) return;
+  const quote = "“" + text + "”";
+  const existing = input.value;
+  input.value = quote + (existing.trim() ? "\n\n" + existing : "\n\n");
+  const at = input.value.length;
+  try { input.focus(); input.setSelectionRange(at, at); } catch (e) {}
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function addChatHighlight(data) {
+  const msg = state.conv && state.conv.messages[data.index];
+  if (!msg) return;
+  const highlights = Array.isArray(msg.highlights) ? msg.highlights : [];
+  if (highlights.some((mark) => data.start < Number(mark.end) && data.end > Number(mark.start))) {
+    showToast(t("chatHl.overlap"));
+    return;
+  }
+  highlights.push({ start: data.start, end: data.end, color: "#ffd400" });
+  msg.highlights = highlights;
+  rerenderChatMessageBody(data.index);
+  persistChatHighlights();
+}
+
+function showChatHighlightBar(mark) {
+  const body = mark && mark.closest && mark.closest(".nd-body");
+  const wrap = body && body.closest(".nd-msg");
+  const index = Number(wrap && wrap.getAttribute("data-message-index"));
+  const hlIndex = Number(mark && mark.getAttribute("data-chat-hl"));
+  const msg = Number.isInteger(index) && state.conv ? state.conv.messages[index] : null;
+  const current = msg && Array.isArray(msg.highlights) ? msg.highlights[hlIndex] : null;
+  if (!Number.isInteger(hlIndex) || !current) return;
+  const contents = [];
+  for (const color of NS.ZOTERO_COLORS || []) {
+    const button = el("button", "nd-swatch");
+    button.type = "button";
+    button.style.background = color;
+    button.setAttribute("role", "radio");
+    button.setAttribute("aria-checked", String(current.color) === color ? "true" : "false");
+    const name = t("color." + (COLOR_NAMES[color] || "yellow"));
+    button.title = name;
+    button.setAttribute("aria-label", name);
+    button.addEventListener("mousedown", (event) => event.preventDefault());
+    button.addEventListener("click", () => {
+      current.color = color;
+      rerenderChatMessageBody(index);
+      persistChatHighlights();
+      hideChatFloatbar();
+    });
+    contents.push(button);
+  }
+  contents.push(el("span", "nd-chat-float-sep"));
+  contents.push(chatFloatButton("trash", t("chatHl.remove"), () => {
+    msg.highlights.splice(hlIndex, 1);
+    rerenderChatMessageBody(index);
+    persistChatHighlights();
+    hideChatFloatbar();
+  }, "nd-chat-floatbtn--danger"));
+  showChatFloatbar(contents, mark.getBoundingClientRect(), t("chatHl.click"), "highlight", { index, hlIndex });
+}
+
+function wireChatSelection() {
+  const bar = $("#nd-chat-floatbar");
+  if (!bar) return;
+  // Fixed inside body: clipping by the panel or a transformed ancestor cannot hide it.
+  if (bar.parentElement !== document.body) document.body.appendChild(bar);
+  document.addEventListener("mouseup", (event) => {
+    if (bar.contains(event.target)) return;
+    setTimeout(() => {
+      if (chatFloatbar && chatFloatbar.kind === "highlight") return;
+      const data = chatSelectionData();
+      if (!data) { if (chatFloatbar && chatFloatbar.kind === "selection") hideChatFloatbar(); return; }
+      const contents = [
+        chatFloatButton("quote", t("chatSel.quote"), () => { insertChatQuote(data.text); clearChatSelection(); hideChatFloatbar(); }),
+        chatFloatButton("message", t("chatSel.temp"), () => { clearChatSelection(); hideChatFloatbar(); openTemporaryChat(); }),
+        chatFloatButton("highlighter", t("chatSel.highlight"), () => { addChatHighlight(data); clearChatSelection(); hideChatFloatbar(); }),
+      ];
+      showChatFloatbar(contents, data.rect, t("chatSel.toolbar"), "selection", data);
+    }, 0);
+  }, true);
+  document.addEventListener("pointerdown", (event) => {
+    if (bar.contains(event.target) || (event.target.closest && event.target.closest(".nd-chat-hl"))) return;
+    hideChatFloatbar();
+  }, true);
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape") hideChatFloatbar(); }, true);
+  const messages = messagesEl();
+  if (messages) {
+    messages.addEventListener("scroll", hideChatFloatbar, { passive: true });
+    messages.addEventListener("click", (event) => {
+      const mark = event.target.closest && event.target.closest(".nd-chat-hl");
+      if (!mark) return;
+      event.preventDefault(); event.stopPropagation();
+      showChatHighlightBar(mark);
+    });
+  }
+  window.addEventListener("resize", hideChatFloatbar);
+}
+
+function closeTemporaryChat() {
+  const temp = temporaryChat;
+  if (!temp) return;
+  temporaryChat = null;
+  try { temp.abort && temp.abort.abort(); } catch (e) {}
+  try { temp.observer && temp.observer.disconnect(); } catch (e) {}
+  cancelStreamingRich(temp.body || document.createElement("div"));
+  try { temp.modal.remove(); } catch (e) {}
+}
+
+async function temporaryDocumentInfo() {
+  const ctx = NS.getContext();
+  if (ctx.noContext || !ctx.useFulltext) return { text: "", hits: [], method: "off", truncated: false };
+  const raw = await getDocumentText();
+  if (!raw) return { text: "", hits: [], method: "off", truncated: false };
+  const key = (outlineState.doc && outlineState.doc.attachmentKey) || state.attachmentKey;
+  const scoped = sectionScopedSource({ att: { key } }, raw);
+  const sampled = NU && !scoped.scoped ? NU.sampleDocText(scoped.text, DOC_CHAR_LIMIT) : { text: scoped.text, truncated: false };
+  return { text: sampled.text, hits: [], method: "legacy", truncated: !!sampled.truncated };
+}
+
+function openTemporaryChat() {
+  if (temporaryChat) { try { temporaryChat.input.focus(); } catch (e) {} return; }
+  const host = $("#nodus-app") || document.body;
+  const modal = el("div", "nd-modal nd-temp-modal");
+  modal.id = "nd-temp-chat";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.setAttribute("aria-labelledby", "nd-temp-title");
+  const box = el("div", "nd-modal-box nd-temp-box");
+  const head = el("div", "nd-temp-head");
+  const icon = el("span", "nd-temp-icon"); icon.innerHTML = ico("message", 17); head.appendChild(icon);
+  const copy = el("div", "nd-temp-heading");
+  const title = el("div", "nd-modal-title", t("temp.title")); title.id = "nd-temp-title"; copy.appendChild(title);
+  copy.appendChild(el("div", "nd-temp-sub", t("temp.subtitle")));
+  head.appendChild(copy);
+  const close = el("button", "nd-iconbtn nd-temp-close"); close.type = "button"; close.innerHTML = ico("x", 14); close.title = t("act.close"); close.setAttribute("aria-label", t("act.close")); close.addEventListener("click", closeTemporaryChat); head.appendChild(close);
+  box.appendChild(head);
+  const list = el("div", "nd-temp-messages"); list.setAttribute("role", "log"); list.setAttribute("aria-live", "polite");
+  list.appendChild(el("div", "nd-temp-intro", t("temp.intro")));
+  box.appendChild(list);
+  const status = el("div", "nd-temp-status"); status.setAttribute("role", "status"); box.appendChild(status);
+  const composer = el("div", "nd-temp-composer");
+  const input = el("textarea", "nd-temp-input"); input.rows = 2; input.placeholder = t("temp.placeholder"); input.setAttribute("aria-label", t("temp.placeholder"));
+  const send = el("button", "nd-sendbtn nd-temp-send"); send.type = "button"; send.innerHTML = ico("send", 16); send.title = t("composer.send"); send.setAttribute("aria-label", t("composer.send"));
+  composer.append(input, send); box.appendChild(composer);
+  modal.appendChild(box);
+  host.appendChild(modal);
+  const temp = {
+    modal, list, input, send, status, body: null, abort: null, busy: false, docInfo: null,
+    conversation: {
+      id: "temp-" + Date.now(), mode: state.mode, sourceScope: state.sourceScope,
+      chatMode: (state.conv && state.conv.chatMode) || "research",
+      messages: ((state.conv && state.conv.messages) || []).map((message) => ({ role: message.role, content: message.content })),
+      model: state.model,
+    },
+  };
+  temporaryChat = temp;
+  if (typeof MutationObserver === "function") {
+    temp.observer = new MutationObserver(() => { list.scrollTop = list.scrollHeight; });
+    temp.observer.observe(list, { childList: true, subtree: true, characterData: true });
+  }
+  const updateSend = () => {
+    send.disabled = !temp.busy && !input.value.trim();
+    send.innerHTML = temp.busy ? ico("square", 16) : ico("send", 16);
+    const label = temp.busy ? t("chat.stop") : t("composer.send");
+    send.title = label; send.setAttribute("aria-label", label);
+  };
+  const append = (role, text) => {
+    const row = el("div", "nd-temp-msg nd-temp-msg--" + role);
+    const body = el("div", "nd-temp-body");
+    if (role === "assistant") body.innerHTML = TYPING_HTML;
+    else body.textContent = text;
+    row.appendChild(body); list.appendChild(row); list.scrollTop = list.scrollHeight;
+    return body;
+  };
+  const ask = async () => {
+    const text = input.value.trim();
+    if (!text || temp.busy) return;
+    input.value = ""; updateSend();
+    temp.conversation.messages.push({ role: "user", content: text });
+    append("user", text);
+    const body = append("assistant", ""); temp.body = body;
+    const controller = new AbortController(); temp.abort = controller; temp.busy = true;
+    status.textContent = t("temp.working"); updateSend();
+    try {
+      if (!(await ensureConnected())) throw new Error(t("chat.offline"));
+      if (!currentModel()) throw new Error(t("chat.noModel"));
+      if (!temp.docInfo) temp.docInfo = state.mode === "standalone"
+        ? await temporaryDocumentInfo()
+        : { text: "", hits: [], method: "off", truncated: false };
+      if (controller.signal.aborted) return;
+      const allow = state.citationAllow, labels = state.ideaLabels, visuals = state.visuals;
+      state.citationAllow = emptyCitationAllow(); state.ideaLabels = {}; state.visuals = [];
+      try {
+        const answer = state.mode === "connected"
+          ? await sendConnected(body, controller.signal, temp.docInfo, temp.conversation, { temporary: true })
+          : await sendStandalone(body, controller.signal, temp.docInfo, temp.conversation, { temporary: true });
+        if (controller.signal.aborted) return;
+        cancelStreamingRich(body);
+        const raw = String(answer || "");
+        if (!raw.trim()) { body.textContent = "⚠ " + t("temp.empty"); return; }
+        const clean = NE ? validateAnswerCitations(raw).text : raw;
+        body.innerHTML = "";
+        renderRich(body, clean || raw);
+        temp.conversation.messages.push({ role: "assistant", content: clean || raw });
+      } finally {
+        state.citationAllow = allow; state.ideaLabels = labels; state.visuals = visuals;
+      }
+    } catch (error) {
+      cancelStreamingRich(body);
+      if (controller.signal.aborted) body.textContent = t("temp.cancelled");
+      else body.textContent = "⚠ " + t("temp.failed", { error: friendlyErr(error && error.message ? error.message : error) });
+    } finally {
+      if (temp.abort === controller) temp.abort = null;
+      temp.busy = false; status.textContent = ""; updateSend();
+    }
+  };
+  send.addEventListener("click", () => { if (temp.busy) { try { temp.abort.abort(); } catch (e) {} return; } void ask(); });
+  input.addEventListener("input", updateSend);
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!temp.busy) void ask(); }
+  });
+  modal.addEventListener("click", (event) => { if (event.target === modal) closeTemporaryChat(); });
+  modal.addEventListener("keydown", (event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeTemporaryChat(); } });
+  updateSend();
+  try { input.focus(); } catch (e) {}
+}
+
 // Research Canvas (canvas-store.sys.mjs): the picker asks which canvas, or a new one.
 // The canvas cleans the HTML it receives; nothing here changes Zotero.
 function addToResearchCanvas(payloads) {
@@ -3579,6 +3967,7 @@ function rerenderConversation() {
       b.setAttribute("data-raw", m.content); renderRich(b, m.content);
       if (m.audit) renderEvidenceAudit(b, m.audit, m.evidence || []);
     }
+    applyChatHighlights(b, m.highlights);
   });
   rebindAnswerReading();
 }
@@ -4513,7 +4902,7 @@ async function generateAssistant() {
 
 // No context: the conversation only, with a plain-assistant instruction.
 const NO_CONTEXT_SYSTEM = "NO CONTEXT MODE (chosen by the user): no document, selection, library item or Nodus data is attached to this conversation. Answer from your general knowledge, say when you are not sure, and never invent sources, quotations, page numbers or citation tokens.";
-async function sendConnected(bodyEl, signal, docInfo, conversation) {
+async function sendConnected(bodyEl, signal, docInfo, conversation, options) {
   const ctx = NS.getContext();
   if (ctx.noContext) {
     const payload = {
@@ -4543,7 +4932,7 @@ async function sendConnected(bodyEl, signal, docInfo, conversation) {
   const payload = {
     model: state.model,
     messages: conversation.messages.map((m) => ({ role: m.role, content: m.content })),
-    context: { zoteroKey: liveItem ? liveItem.key : "", attachmentKey: liveItem ? liveItem.attachmentKey : "", libraryId: liveItem ? liveItem.libraryId : "", sourceScope: state.sourceScope, sourceKeys, doi: liveItem ? liveItem.doi : "", title: liveItem ? liveItem.title : "", selection: state.selection || "", useIdeas: ctx.useIdeas, useCorpus: ctx.useCorpus, agentInstructions: [currentModeLayer(conversation), ANSWER_FORMAT, VISUALS_SYSTEM, state.agentEnabled && NA ? NA.SYSTEM : ""].filter(Boolean).join("\n\n"), extraContext, reasoning: state.reasoning, maxTokens: state.maxTokens },
+    context: { zoteroKey: liveItem ? liveItem.key : "", attachmentKey: liveItem ? liveItem.attachmentKey : "", libraryId: liveItem ? liveItem.libraryId : "", sourceScope: state.sourceScope, sourceKeys, doi: liveItem ? liveItem.doi : "", title: liveItem ? liveItem.title : "", selection: state.selection || "", useIdeas: ctx.useIdeas, useCorpus: ctx.useCorpus, agentInstructions: [currentModeLayer(conversation), ANSWER_FORMAT, VISUALS_SYSTEM, !options?.temporary && state.agentEnabled && NA ? NA.SYSTEM : ""].filter(Boolean).join("\n\n"), extraContext, reasoning: state.reasoning, maxTokens: state.maxTokens },
   };
   if (docInfo && docInfo.text) payload.context.evidenceText = docInfo.text;
   if (state.visuals.length) payload.images = state.visuals.slice(0, NV ? NV.MAX_IMAGES : 6);
@@ -4615,7 +5004,7 @@ function conceptContext(conversation) {
   const last = [...(conversation.messages || [])].reverse().find((m) => m.role === "user");
   return last ? NC.contextFor(cnState.lib, last.content) : "";
 }
-async function sendStandalone(bodyEl, signal, docInfo, conversation) {
+async function sendStandalone(bodyEl, signal, docInfo, conversation, options) {
   if (NS.getContext().noContext) return sendStandaloneNoContext(bodyEl, signal, conversation);
   const parts = [];
   if (state.item && state.item.title) parts.push("Open document: " + state.item.title);
@@ -4634,7 +5023,7 @@ async function sendStandalone(bodyEl, signal, docInfo, conversation) {
   if (modeLayer) system += "\n\n" + modeLayer;
   system += "\n\n" + ANSWER_FORMAT;
   system += "\n\n" + VISUALS_SYSTEM;
-  if (state.agentEnabled && NA) system += "\n\n" + NA.SYSTEM;
+  if (!options?.temporary && state.agentEnabled && NA) system += "\n\n" + NA.SYSTEM;
   const key = await NS.getKey(state.model.provider);
   const localBase = NS.getLocalBase(state.model.provider);
   let acc = "";
@@ -13606,6 +13995,8 @@ function switchTab(name) {
   closeMoreMenu({ focus: false });
   // A poster open in the viewer closes when another tab opens.
   if (name !== "posters" && typeof closePosterViewer === "function" && posterState.viewer) closePosterViewer();
+  hideChatFloatbar();
+  if (temporaryChat) closeTemporaryChat();
   $$(".nd-tab").forEach((b) => {
     const selected = b.getAttribute("data-tab") === name;
     b.classList.toggle("nd-tab--active", selected); b.setAttribute("aria-selected", selected ? "true" : "false");
@@ -13783,6 +14174,7 @@ function wire() {
   installTooltips(document);
   try { for (const r of (Zotero.Reader && Zotero.Reader._readers) || []) readerTooltips(r); } catch (e) {}
   wireScrollAnchor();
+  wireChatSelection();
   syncChatScrollbar();
   {
     const chatMessages = $("#nd-messages");

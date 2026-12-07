@@ -794,6 +794,49 @@ test('store: every passage an answer cites survives the save (no "Evidence unava
   assert.match(js, /for \(const \[id, hit\] of NE\.evidenceMap\(m\.evidence\)\) seen\.set\(id, hit\);/, 'a reopened thread resolves chips against earlier answers too');
 });
 
+test('store: chat highlights survive history with safe offsets and Zotero colours', () => {
+  const { NodusStore: S } = loadModule('store.js');
+  const [conversation] = S.compactConversations([{ id: 'c', messages: [{ role: 'assistant', content: 'Hello world', highlights: [
+    { start: 0, end: 5, color: '#FFD400' },
+    { start: 6, end: 11, color: '#ff6666' },
+    { start: 9, end: 8, color: '#ffd400' },
+    { start: 2, end: 4, color: '#123456' },
+  ] }] }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(conversation.messages[0].highlights)), [
+    { start: 0, end: 5, color: '#ffd400' },
+    { start: 6, end: 11, color: '#ff6666' },
+  ]);
+});
+
+test('chat: selection strip quotes, opens a temporary chat and highlights in yellow', () => {
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  const html = readSource('zotero-plugin/content/sidebar.html');
+  const css = readSource('zotero-plugin/content/sidebar.css');
+  assert.match(html, /id="nd-chat-floatbar" class="nd-chat-floatbar"/);
+  assert.match(js, /wireChatSelection\(\);/);
+  for (const fn of ['applyChatHighlights', 'chatSelectionData', 'insertChatQuote', 'addChatHighlight', 'showChatHighlightBar', 'openTemporaryChat']) {
+    assert.match(js, new RegExp('function ' + fn + '\\('));
+  }
+  assert.match(js, /insertChatQuote\(data\.text\)/);
+  assert.match(js, /openTemporaryChat\(\)/);
+  assert.match(js, /addChatHighlight\(data\)/);
+  assert.match(js, /color: "#ffd400"/);
+  assert.match(js, /NS\.ZOTERO_COLORS/);
+  assert.match(js, /data-chat-hl/);
+  assert.match(js, /data-message-index/);
+  assert.match(js, /applyChatHighlights\(b, m\.highlights\);/);
+  assert.match(js, /persistChatHighlights\(\)/);
+  assert.match(js, /temporary: true/);
+  assert.match(js, /!options\?\.temporary && state\.agentEnabled && NA/);
+  const temp = js.slice(js.indexOf('function openTemporaryChat'), js.indexOf('// Research Canvas'));
+  assert.ok(temp.length > 1000);
+  assert.ok(!temp.includes('persistConv('), 'the temporary chat is never persisted');
+  assert.match(temp, /new MutationObserver\(\(\) => \{ list\.scrollTop = list\.scrollHeight; \}\)/);
+  assert.match(css, /\.nd-chat-floatbar \{[^}]*position: fixed/);
+  assert.match(css, /\.nd-chat-hl \{/);
+  assert.match(css, /\.nd-modal-box\.nd-temp-box \{/);
+});
+
 test('store: local history defaults on and respects an explicit opt-out', () => {
   const prefs = new Map();
   const Zotero = { Prefs: { get: (key) => prefs.get(key), set: (key, value) => prefs.set(key, value) } };
@@ -2336,7 +2379,7 @@ test('chat: figure instructions reach both modes; stop, history and autoscroll b
   const js = readSource('zotero-plugin/content/sidebar.js');
   const css = readSource('zotero-plugin/content/sidebar.css');
   assert.match(js, /system \+= "\\n\\n" \+ VISUALS_SYSTEM;/, 'standalone prompt offers figures');
-  assert.match(js, /agentInstructions: \[currentModeLayer\(conversation\), ANSWER_FORMAT, VISUALS_SYSTEM, state\.agentEnabled && NA \? NA\.SYSTEM : ""\]/, 'Link mode carries them in the slot the server appends');
+  assert.match(js, /agentInstructions: \[currentModeLayer\(conversation\), ANSWER_FORMAT, VISUALS_SYSTEM, !options\?\.temporary && state\.agentEnabled && NA \? NA\.SYSTEM : ""\]/, 'Link mode carries them in the slot the server appends');
   assert.match(js, /set\("#nd-stop", "square", 22\)/, 'stop square is drawn large');
   assert.match(js, /function thinkBarsSvg\(level, size\)/, 'thinking level drawn as three bars');
   assert.match(js, /btnIco\.innerHTML = thinkBarsSvg\(state\.reasoning, 15\)/);
@@ -4597,7 +4640,8 @@ test('study: a question is read aloud with its lettered options, by hand or on i
 
 test('sidebar: a click outside text fields leaves no caret for the Caps Lock badge', () => {
   const js = readSource('zotero-plugin/content/sidebar.js');
-  const src = js.slice(js.indexOf('function dropStrayCaret('), js.indexOf('document.addEventListener("mouseup"'));
+  const from = js.indexOf('function dropStrayCaret(');
+  const src = js.slice(from, js.indexOf('document.addEventListener("mouseup"', from));
   let removed = 0;
   const sel = { rangeCount: 1, isCollapsed: true, removeAllRanges() { removed++; } };
   const doc = { activeElement: { tagName: 'BUTTON' } };

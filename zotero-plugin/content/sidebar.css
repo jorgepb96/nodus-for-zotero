@@ -250,6 +250,47 @@ body {
 .nd-sel-actions .nd-conv-del { font-size: 11px; }
 .nd-sel-actions .nd-sel-clear { margin-inline-start: auto; color: var(--nd-muted); cursor: pointer; }
 
+
+/* Chat selection strip, highlights and temporary follow-up chat. */
+.nd-chat-floatbar {
+  position: fixed; z-index: 1002; display: flex; align-items: center; gap: 2px;
+  padding: 3px; background: var(--nd-bg); color: var(--nd-fg);
+  border: 1px solid var(--nd-border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+}
+.nd-chat-floatbar[hidden] { display: none; }
+.nd-chat-floatbar--colors { gap: 5px; padding: 5px 7px; }
+.nd-chat-floatbtn {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--nd-fg); cursor: pointer;
+}
+.nd-chat-floatbtn:hover, .nd-chat-floatbtn:focus-visible { background: var(--nd-accent-soft); color: var(--nd-accent-text); outline: none; }
+.nd-chat-floatbtn--danger { color: #b91c1c; }
+.nd-chat-floatbtn--danger:hover, .nd-chat-floatbtn--danger:focus-visible { background: rgba(220, 38, 38, .12); color: #b91c1c; }
+.nd-chat-float-sep { width: 1px; height: 20px; margin: 0 2px; background: var(--nd-border); }
+.nd-chat-hl { color: #1f2430; border-radius: 2px; cursor: pointer; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.nd-chat-hl:hover { filter: brightness(.96); }
+
+.nd-modal-box.nd-temp-box { width: min(560px, calc(100vw - 24px)); max-width: min(560px, calc(100vw - 24px)); height: min(72vh, 620px); max-height: calc(100vh - 32px); padding: 0; gap: 0; overflow: hidden; }
+.nd-temp-head { flex: 0 0 auto; display: flex; align-items: flex-start; gap: 9px; padding: 12px 12px 9px 15px; border-bottom: 1px solid var(--nd-border); }
+.nd-temp-icon { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 8px; background: var(--nd-accent-soft); color: var(--nd-accent-text); }
+.nd-temp-heading { flex: 1 1 auto; min-width: 0; }
+.nd-temp-sub { margin-top: 2px; color: var(--nd-muted); font-size: 11px; line-height: 1.4; }
+.nd-temp-close { flex: 0 0 auto; }
+.nd-temp-messages { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; }
+.nd-temp-intro { padding: 2px 1px 4px; color: var(--nd-muted); font-size: 11px; line-height: 1.45; }
+.nd-temp-msg { display: flex; flex-direction: column; max-width: 100%; }
+.nd-temp-msg--user { align-self: flex-end; max-width: 92%; }
+.nd-temp-msg--assistant { align-self: stretch; }
+.nd-temp-body { padding: 7px 9px; border-radius: 9px; font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+.nd-temp-msg--user .nd-temp-body { background: var(--nd-accent-soft); color: var(--nd-fg); border: 1px solid var(--nd-accent-line); }
+.nd-temp-msg--assistant .nd-temp-body { background: var(--nd-card); border: 1px solid var(--nd-border); }
+.nd-temp-body.nd-md { white-space: normal; }
+.nd-temp-status { flex: 0 0 auto; min-height: 15px; padding: 0 13px; color: var(--nd-muted); font-size: 10.5px; }
+.nd-temp-composer { flex: 0 0 auto; display: flex; align-items: flex-end; gap: 7px; padding: 8px 10px 10px; border-top: 1px solid var(--nd-border); }
+.nd-temp-input { flex: 1 1 auto; min-width: 0; min-height: 38px; max-height: 120px; resize: vertical; padding: 7px 9px; border: 1px solid var(--nd-border); border-radius: 9px; background: var(--nd-bg); color: var(--nd-fg); font: inherit; font-size: 12.5px; outline: none; }
+.nd-temp-input:focus { border-color: var(--nd-accent); box-shadow: 0 0 0 2px var(--nd-accent-soft); }
+.nd-temp-composer .nd-sendbtn { width: 34px; height: 34px; flex: 0 0 auto; }
+
 /* The model, thinking and send buttons sit on the right of the message box as it grows or shrinks. */
 /* The message box: the text on top, a bar with model, thinking and send below, right-aligned. */
 #nd-composer { display: flex; flex-direction: column; gap: 4px; flex: 0 0 auto; padding: 6px 7px 6px; border: 1px solid var(--nd-border); border-radius: 12px; background: var(--nd-bg); }
