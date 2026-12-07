@@ -4192,7 +4192,7 @@ test('posters: tab, options, gallery and viewer wired; only the open document; s
   assert.match(html, /data-tab="posters" data-i18n-title="tab\.posters"[^>]*><span class="nd-tab-ico" data-ico="image"/);
   assert.ok(html.indexOf('chrome://nodus/content/posters.js') < html.indexOf('chrome://nodus/content/sidebar.js'));
   for (const id of ['nd-pt-model', 'nd-pt-preset', 'nd-pt-style', 'nd-pt-orient', 'nd-pt-scope', 'nd-pt-lang', 'nd-pt-extra', 'nd-pt-generate', 'nd-pt-cancel',
-    'nd-pt-search', 'nd-pt-grid', 'nd-pt-viewer', 'nd-pt-v-in', 'nd-pt-v-out', 'nd-pt-v-fit', 'nd-pt-v-delete', 'nd-pt-v-attach', 'nd-pt-v-save', 'nd-pt-v-meta', 'nd-pt-spinner']) {
+    'nd-pt-search', 'nd-pt-grid', 'nd-pt-viewer', 'nd-pt-v-prev', 'nd-pt-v-next', 'nd-pt-v-count', 'nd-pt-v-in', 'nd-pt-v-out', 'nd-pt-v-fit', 'nd-pt-v-delete', 'nd-pt-v-attach', 'nd-pt-v-save', 'nd-pt-v-meta', 'nd-pt-spinner']) {
     assert.equal((html.match(new RegExp(`id="${id}"`, 'g')) || []).length, 1, id);
   }
   // Posters are only of the document open in the reader.
@@ -4216,6 +4216,14 @@ test('posters: tab, options, gallery and viewer wired; only the open document; s
   assert.match(js, /stage\.addEventListener\("wheel"/); assert.match(js, /stage\.addEventListener\("pointermove"/);
   // The viewer starts under the Nodus header, centres its tools and closes when another tab opens.
   assert.match(js, /const header = \$\("#nd-header"\); v\.style\.top = header \? Math\.round\(header\.getBoundingClientRect\(\)\.bottom\) \+ "px" : "0";/);
+  assert.match(js, /posterState\.shown = shown;/, 'the viewer follows the filtered gallery order');
+  assert.match(js, /function navigatePosterViewer\(delta\)/, 'the viewer can move to the previous or next image');
+  assert.match(js, /syncPosterViewerNav\(view\)/);
+  assert.match(js, /e\.key === "ArrowLeft"\) \{ e\.preventDefault\(\); navigatePosterViewer\(-1\)/, 'arrow keys navigate images');
+  assert.match(html, /id="nd-pt-v-prev"[^>]*data-i18n-title="pt\.previous"/);
+  assert.match(html, /id="nd-pt-v-next"[^>]*data-i18n-title="pt\.next"/);
+  assert.match(css, /\.nd-pt-v-count \{[^}]*text-align: center/);
+  for (const key of ['pt.previous', 'pt.next']) assert.equal((js.match(new RegExp(`"${key.replace('.', '\\.')}":`, 'g')) || []).length, 2, key);
   assert.match(css, /\.nd-pt-v-tools \{ display: flex; align-items: center; justify-content: center;/);
   assert.match(js, /function switchTab\(name\) \{[\s\S]{0,400}if \(name !== "posters" && typeof closePosterViewer === "function" && posterState\.viewer\) closePosterViewer\(\);/);
   // Spinner while generating, on the button and beside the status.
