@@ -59,7 +59,13 @@
       </aside>
       <!-- Mini-player of an answer being read: a drawer hanging below the document card. -->
       <div id="nd-mini-dock" class="nd-mini-dock" aria-hidden="true"><div class="nd-mini-drawer"></div></div>
-      <div id="nd-embed-progress" class="nd-embed-progress" hidden><div id="nd-embed-progress-bar" class="nd-embed-progress-bar"></div></div>
+      <div id="nd-embed-progress" class="nd-embed-progress" hidden>
+        <div id="nd-embed-progress-bar" class="nd-embed-progress-bar"></div>
+        <div id="nd-embed-actions" class="nd-embed-actions">
+          <button id="nd-embed-pause" class="nd-embed-act" type="button" data-i18n-title="evidence.pauseIndex" title="Pause indexing"></button>
+          <button id="nd-embed-stop" class="nd-embed-act nd-embed-act--stop" type="button" data-i18n-title="evidence.stopIndex" title="Stop indexing"></button>
+        </div>
+      </div>
       <div id="nd-section-scope" class="nd-section-scope" hidden></div>
       <!-- The quoted passage, on its own, and the actions underneath so they never
            cover the text. -->
