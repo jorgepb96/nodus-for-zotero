@@ -4408,6 +4408,7 @@ test('concepts: flashcards follow a spaced-repetition schedule; the file is writ
 test('concepts: a tab of its own, linked from the chat, the selection and Study', () => {
   const js = readSource('zotero-plugin/content/sidebar.js');
   const html = readSource('zotero-plugin/content/sidebar.html');
+  const css = readSource('zotero-plugin/content/sidebar.css');
   assert.ok(html.indexOf('chrome://nodus/content/concepts.js') < html.indexOf('chrome://nodus/content/sidebar.js'));
   assert.match(html, /data-tab="concepts" data-i18n-title="tab\.concepts"[^>]*><span class="nd-tab-ico" data-ico="library"/);
   assert.match(html, /<section id="nd-panel-concepts" class="nd-panel nd-posters-panel nd-concepts-panel"[^>]*data-panel="concepts" hidden>\s*<div id="nd-cn-root"/);
@@ -4418,6 +4419,12 @@ test('concepts: a tab of its own, linked from the chat, the selection and Study'
   assert.match(js, /const extraContext = \[NU \? NU\.buildItemsSummary\(liveItems\) : "", conceptContext\(conversation\)\]/, 'Linked chat too');
   assert.match(js, /if \(mode === "cards"\) return NC && cnState\.lib && NC\.cards\(cnState\.lib\)\.length \? "" : t\("cn\.noCards"\);/, 'flashcards need no open document');
   assert.match(js, /if \(g === 0\) flashState\.cards\.push/, '"Again" comes back in the same session');
+  assert.match(js, /scope: "all"/, 'the concept library defaults to all documents');
+  assert.match(js, /function conceptScopedLibrary\(\)[\s\S]{0,500}cnState\.scope !== "document"[\s\S]{0,500}definition\.source\.docKey/, 'the current-document filter matches definition sources');
+  assert.match(js, /function conceptScopeControl\(\)/, 'the two scopes have a visible control');
+  assert.match(js, /conceptSourcesView\(scoped\)[\s\S]{0,200}conceptNetworkView\(scoped\)/, 'sources and network respect the scope');
+  assert.match(js, /const fresh = conceptListNode\(lib\)/, 'searching keeps the active scope');
+  assert.match(css, /\.nd-cn-scope-btn--active/, 'the selected scope is highlighted');
   // The AI only fills the form: saving is always the user's click.
   assert.match(js, /f\.status = t\("cn\.reviewBeforeSaving"\);/);
   const keys = [...new Set([...js.matchAll(/t\("(cn\.[a-zA-Z.]+)"\)|tf\("(cn\.[a-zA-Z.]+)"/g)].map((m) => m[1] || m[2]))];
@@ -4427,6 +4434,7 @@ test('concepts: a tab of its own, linked from the chat, the selection and Study'
   for (const k of ['equivalent', 'opposite', 'derives', 'partOf', 'reinterprets', 'related']) { both('cn.rel.' + k); both('cn.relIn.' + k); }
   for (const k of ['again', 'hard', 'good', 'easy']) both('cn.grade.' + k);
   for (const k of ['cn.workingPersonal', 'cn.workingSynthesis', 'cn.editConcept', 'cn.newConcept', 'cn.editDefinition', 'cn.addToConcepts', 'cn.saveDefinition', 'qz.a.cards', 'qz.s.cards', 'qz.s.cardsAll', 'qz.s.cardsNone', 'msg.toConcepts', 'sel.toConcepts', 'tab.concepts']) both(k);
+  for (const k of ['cn.scopeLabel', 'cn.scopeDoc', 'cn.scopeAll', 'cn.scopeNoDoc', 'cn.emptyDocTitle', 'cn.emptyDocText']) both(k);
 });
 
 test('study: progress from the stored answers; review picks the questions answered wrong last', () => {
