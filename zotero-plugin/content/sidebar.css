@@ -392,11 +392,12 @@ textarea.nd-modal-input { resize: vertical; min-height: 64px; }
 .nd-danger { padding: 6px 12px; border: 1px solid #ef4444; border-radius: 6px; background: transparent; color: #ef4444; cursor: pointer; font-weight: 600; }
 .nd-danger:hover { background: rgba(239,68,68,0.12); }
 
-/* history overlay */
+/* history overlay: a card over the thread, not the whole panel */
 .nd-overlay { position: absolute; inset: 0; background: var(--nd-bg); display: flex; flex-direction: column; padding: 10px 12px; gap: 8px; z-index: 5; }
+#nd-history { border: 1px solid var(--nd-border); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,0.18); }
 .nd-overlay-head { display: flex; gap: 6px; align-items: center; }
 .nd-overlay-head input { flex: 1; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--nd-border); background: var(--nd-bg); color: var(--nd-fg); }
-#nd-history-list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+#nd-history-list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
 .nd-conv { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--nd-border); border-radius: 8px; cursor: pointer; }
 .nd-conv:hover { background: var(--nd-accent-soft); }
 .nd-conv-main { flex: 1; min-width: 0; border:0; background:transparent; color:inherit; text-align:left; padding:0; cursor:pointer; }
@@ -404,6 +405,8 @@ textarea.nd-modal-input { resize: vertical; min-height: 64px; }
 .nd-conv-meta { font-size: 10px; color: var(--nd-muted); }
 .nd-conv-del { color: var(--nd-muted); cursor: pointer; padding: 2px 6px; border:0; background:transparent; border-radius: 5px; }
 .nd-conv-del:hover { color: #ef4444; background: rgba(239,68,68,0.12); }
+.nd-conv-act { color: var(--nd-muted); cursor: pointer; padding: 2px 6px; border: 0; background: transparent; border-radius: 5px; }
+.nd-conv-act:hover, .nd-conv-act:focus-visible { color: var(--nd-accent-text); background: var(--nd-accent-soft); outline: none; }
 
 /* confirm modal */
 /* Above everything in the sidebar, the sticky Settings search included. */
@@ -529,7 +532,7 @@ h4.nd-md-h, h5.nd-md-h, h6.nd-md-h { font-size: 12.5px; }
 
 /* Inline SVG icons. */
 .nd-ico { display: inline-block; vertical-align: middle; flex: 0 0 auto; }
-.nd-iconbtn, .nd-sendbtn, .nd-msg-act, .nd-star, .nd-conv-del, .nd-prov-del { display: inline-flex; align-items: center; justify-content: center; }
+.nd-iconbtn, .nd-sendbtn, .nd-msg-act, .nd-star, .nd-conv-del, .nd-conv-act, .nd-prov-del { display: inline-flex; align-items: center; justify-content: center; }
 .nd-msg-act { gap: 3px; }
 .nd-hl-undo { gap: 4px; padding: 2px 8px; }
 .nd-conv-del .nd-ico { vertical-align: -2px; }

@@ -523,6 +523,8 @@
       .map((conversation) => ({
         id: String(conversation.id || newId()).slice(0, 160),
         title: String(conversation.title || "").slice(0, 300),
+        titleUserSet: !!conversation.titleUserSet,
+        titleAi: !!conversation.titleAi,
         mode: conversation.mode === "standalone" ? "standalone" : "connected",
         sourceScope: SOURCE_SCOPES.includes(conversation.sourceScope) ? conversation.sourceScope : "current",
         chatMode: String(conversation.chatMode || "research").slice(0, 80),
