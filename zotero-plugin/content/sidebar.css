@@ -931,6 +931,19 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .nd-about-name { margin: 0; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 800; letter-spacing: -0.01em; }
 .nd-about-ver { display: inline-flex; padding: 1px 8px; border-radius: 999px; background: var(--nd-accent-soft); color: var(--nd-accent-text); font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .nd-about-tag { margin: 0; font-size: 11.5px; line-height: 1.4; color: var(--nd-muted); }
+.nd-about-stats { gap: 7px; }
+.nd-stats-table { display: flex; flex-direction: column; border: 1px solid var(--nd-border); border-radius: 9px; overflow: hidden; background: var(--nd-bg); }
+.nd-stats-row { display: grid; grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, .85fr)); align-items: center; }
+.nd-stats-head { background: var(--nd-card); border-bottom: 1px solid var(--nd-border); }
+.nd-stats-cell { min-width: 0; padding: 6px 7px; }
+.nd-stats-head .nd-stats-cell { font-size: 9.5px; font-weight: 700; letter-spacing: .04em; line-height: 1.2; text-transform: uppercase; color: var(--nd-muted); }
+.nd-stats-head .nd-stats-total, .nd-stats-head .nd-stats-latest, .nd-stats-head .nd-stats-latest-total { text-align: right; }
+.nd-stats-app { display: flex; align-items: center; gap: 6px; }
+.nd-stats-icon { display: inline-flex; width: 18px; height: 18px; flex: 0 0 18px; }
+.nd-stats-icon svg { display: block; width: 18px; height: 18px; }
+.nd-stats-appname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 600; }
+.nd-stats-num { font-size: 11.5px; font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+.nd-stats-note { font-size: 10.5px; line-height: 1.4; color: var(--nd-muted); }
 .nd-about-sec { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--nd-border); }
 .nd-about-sec:last-of-type { border-bottom: 0; }
 .nd-about-kicker { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nd-muted); }

@@ -132,6 +132,7 @@ const I18N = {
     "about.free": "Every app is <b>free and open source</b>. No accounts; your work stays on your devices.",
     "about.donateKicker": "Support the project", "about.donate": "Donations are optional. If Nodus helps your work or you think it adds value, you can support its development.",
     "about.kofi": "Ko-fi", "about.paypal": "PayPal", "about.website": "nodusresearch.com", "about.openApp": "Open {name} on nodusresearch.com",
+    "about.statsKicker": "Downloads", "about.stats.app": "App", "about.stats.total": "Total", "about.stats.latest": "Latest", "about.stats.latestDownloads": "Latest downloads", "about.statsLoading": "Loading the public counters…", "about.statsUnavailable": "The public download counters are not available right now.", "about.statsNote": "Public counters from GitHub. The total includes the earlier Nodus releases.", "about.statsUpdated": "Updated {date}",
     "app.research": "A workspace that brings sources, notes, data, ideas and learning materials together, with a vault shaped for each project.",
     "app.imago": "Catalogue, search and compare photographs, engravings and other images, and read them as historical sources.",
     "app.reader": "Read EPUB and PDF with highlights and notes, and listen to your library with AI voices that run on your device.",
@@ -391,7 +392,7 @@ const I18N = {
     "meta.title": "Document details", "meta.open": "View metadata", "meta.reorder": "Drag to reorder", "meta.hint": "Drag a field to change the order of the metadata.", "meta.titleField": "Title", "meta.save": "Save changes", "meta.edit": "Edit", "meta.readHint": "Read-only. Click Edit to change the metadata.", "meta.copy": "Copy", "meta.copied": "Copied", "meta.copyFailed": "Could not copy the value.", "meta.saved": "Saved in Zotero.", "meta.saveFailed": "Could not save: {error}", "meta.discard": "Discard the changes to the metadata?", "meta.discardOk": "Discard", "meta.kind": "Type", "meta.creators": "Creators", "meta.tags": "Tags", "meta.close": "Close", "meta.empty": "No metadata to show.",
     "msg.copy": "Copy", "msg.edit": "Edit & resend", "msg.regenerate": "Regenerate",
     "msg.saveNote": "Save as note", "msg.toCanvas": "Add to Research Canvas", "cn.toCanvas": "Add to Research Canvas", "pt.toCanvas": "Add to Research Canvas", "msg.toNotepad": "Add to Notepad", "msg.noteSaved": "Response saved as a Zotero note ✓", "msg.noteTitle": "Nodus — {title}",
-    "chatSel.quote": "Quote as a reference", "chatSel.temp": "Temporary chat", "chatSel.highlight": "Highlight in yellow", "chatHl.remove": "Remove highlight", "chatHl.overlap": "Part of that text is already highlighted.", "chatHl.click": "Change the colour or remove this highlight",
+    "chatSel.copy": "Copy text", "chatSel.copied": "Copied", "chatSel.listen": "Read from here", "chatSel.quote": "Quote as a reference", "chatSel.temp": "Temporary chat", "chatSel.highlight": "Highlight in yellow", "chatHl.remove": "Remove highlight", "chatHl.overlap": "Part of that text is already highlighted.", "chatHl.click": "Change the colour or remove this highlight",
     "temp.title": "Temporary chat", "temp.subtitle": "Not saved in the history. It continues from this chat’s context.", "temp.placeholder": "Follow-up question…", "temp.intro": "Ask a follow-up without adding it to the conversation.", "temp.failed": "Temporary chat: {error}", "temp.working": "Answering…", "temp.empty": "The model returned an empty answer.", "temp.cancelled": "Cancelled.", "chatSel.toolbar": "Text selection",
     "reasoning.title": "Thinking / reasoning effort (if the model supports it)",
     "reasoning.default": "Auto", "reasoning.off": "Off", "reasoning.low": "Low", "reasoning.medium": "Medium", "reasoning.high": "High",
@@ -494,6 +495,7 @@ const I18N = {
     "about.free": "Todas las apps son <b>gratuitas y de código abierto</b>. Sin cuentas; tu trabajo se queda en tus dispositivos.",
     "about.donateKicker": "Apoya el proyecto", "about.donate": "Las donaciones son opcionales. Si Nodus te ayuda en tu trabajo o crees que aporta valor, puedes apoyar su desarrollo.",
     "about.kofi": "Ko-fi", "about.paypal": "PayPal", "about.website": "nodusresearch.com", "about.openApp": "Abrir {name} en nodusresearch.com",
+    "about.statsKicker": "Descargas", "about.stats.app": "App", "about.stats.total": "Total", "about.stats.latest": "Última", "about.stats.latestDownloads": "Descargas", "about.statsLoading": "Cargando los contadores públicos…", "about.statsUnavailable": "Los contadores públicos de descargas no están disponibles ahora mismo.", "about.statsNote": "Contadores públicos de GitHub. El total incluye las versiones anteriores de Nodus.", "about.statsUpdated": "Actualizado {date}",
     "app.research": "Un espacio de trabajo que reúne fuentes, notas, datos, ideas y materiales de estudio, con una bóveda a la medida de cada proyecto.",
     "app.imago": "Cataloga, busca y compara fotografías, grabados y otras imágenes, y léelas como fuentes históricas.",
     "app.reader": "Lee EPUB y PDF con subrayados y notas, y escucha tu biblioteca con voces de IA que funcionan en tu dispositivo.",
@@ -753,7 +755,7 @@ const I18N = {
     "meta.title": "Detalles del documento", "meta.open": "Ver metadatos", "meta.reorder": "Arrastra para reordenar", "meta.hint": "Arrastra un campo para cambiar el orden de los metadatos.", "meta.titleField": "Título", "meta.save": "Guardar cambios", "meta.edit": "Editar", "meta.readHint": "Solo lectura. Pulsa Editar para cambiar los metadatos.", "meta.copy": "Copiar", "meta.copied": "Copiado", "meta.copyFailed": "No se pudo copiar el valor.", "meta.saved": "Guardado en Zotero.", "meta.saveFailed": "No se pudo guardar: {error}", "meta.discard": "¿Descartar los cambios de los metadatos?", "meta.discardOk": "Descartar", "meta.kind": "Tipo", "meta.creators": "Autores", "meta.tags": "Etiquetas", "meta.close": "Cerrar", "meta.empty": "No hay metadatos que mostrar.",
     "msg.copy": "Copiar", "msg.edit": "Editar y reenviar", "msg.regenerate": "Regenerar",
     "msg.saveNote": "Guardar como nota", "msg.toCanvas": "Añadir a Research Canvas", "cn.toCanvas": "Añadir a Research Canvas", "pt.toCanvas": "Añadir a Research Canvas", "msg.toNotepad": "Añadir al Cuaderno", "msg.noteSaved": "Respuesta guardada como nota de Zotero ✓", "msg.noteTitle": "Nodus — {title}",
-    "chatSel.quote": "Citar como referencia", "chatSel.temp": "Chat temporal", "chatSel.highlight": "Resaltar en amarillo", "chatHl.remove": "Quitar el resaltado", "chatHl.overlap": "Parte de ese texto ya está resaltado.", "chatHl.click": "Cambiar el color o quitar este resaltado",
+    "chatSel.copy": "Copiar texto", "chatSel.copied": "Copiado", "chatSel.listen": "Leer desde aquí", "chatSel.quote": "Citar como referencia", "chatSel.temp": "Chat temporal", "chatSel.highlight": "Resaltar en amarillo", "chatHl.remove": "Quitar el resaltado", "chatHl.overlap": "Parte de ese texto ya está resaltado.", "chatHl.click": "Cambiar el color o quitar este resaltado",
     "temp.title": "Chat temporal", "temp.subtitle": "No se guarda en el historial. Continúa con el contexto de este chat.", "temp.placeholder": "Pregunta de seguimiento…", "temp.intro": "Haz una pregunta de seguimiento sin añadirla a la conversación.", "temp.failed": "Chat temporal: {error}", "temp.working": "Respondiendo…", "temp.empty": "El modelo devolvió una respuesta vacía.", "temp.cancelled": "Cancelado.", "chatSel.toolbar": "Selección de texto",
     "reasoning.title": "Razonamiento / esfuerzo de pensamiento (si el modelo lo permite)",
     "reasoning.default": "Auto", "reasoning.off": "No", "reasoning.low": "Bajo", "reasoning.medium": "Medio", "reasoning.high": "Alto",
@@ -3550,14 +3552,15 @@ function chatSelectionData() {
   if (!body || body !== chatBodyForNode(range.endContainer)) return null;
   const index = chatMessageIndexForNode(range.startContainer);
   if (index < 0 || !state.conv || !state.conv.messages[index]) return null;
-  const text = range.toString().replace(/\s+/g, " ").trim();
+  const rawText = range.toString().trim();
+  const text = rawText.replace(/\s+/g, " ").trim();
   if (!text) return null;
   const start = chatTextOffset(body, range.startContainer, range.startOffset);
   const end = chatTextOffset(body, range.endContainer, range.endOffset);
   if (start < 0 || end <= start) return null;
   const rect = range.getBoundingClientRect();
   if (!rect || (!rect.width && !rect.height)) return null;
-  return { body, index, text, start, end, rect };
+  return { body, index, text, rawText, start, end, rect };
 }
 
 function clearChatSelection() {
@@ -3614,6 +3617,9 @@ function insertChatQuote(value) {
   const at = input.value.length;
   try { input.focus(); input.setSelectionRange(at, at); } catch (e) {}
   input.dispatchEvent(new Event("input", { bubbles: true }));
+  // The quote is prepended: show it instead of leaving the box scrolled to the end.
+  input.scrollTop = 0;
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => { try { input.scrollTop = 0; } catch (e) {} });
 }
 
 function addChatHighlight(data) {
@@ -3679,7 +3685,18 @@ function wireChatSelection() {
       const data = chatSelectionData();
       if (!data) { if (chatFloatbar && chatFloatbar.kind === "selection") hideChatFloatbar(); return; }
       const contents = [
+        chatFloatButton("copy", t("chatSel.copy"), () => {
+          if (copyToClipboard(data.rawText)) showToast(t("chatSel.copied"));
+          else showToast(t("meta.copyFailed"));
+          clearChatSelection(); hideChatFloatbar();
+        }),
         chatFloatButton("quote", t("chatSel.quote"), () => { insertChatQuote(data.text); clearChatSelection(); hideChatFloatbar(); }),
+        chatFloatButton("volume", t("chatSel.listen"), () => {
+          const key = "chat-sel:" + data.index + ":" + Date.now();
+          const run = NDR ? toggleAnswerReading(key, data.body, data.rawText, data.start) : toggleListen(key, data.rawText, "plain");
+          run.catch((e) => { try { Zotero.logError(e); } catch (x) {} });
+          clearChatSelection(); hideChatFloatbar();
+        }),
         chatFloatButton("message", t("chatSel.temp"), () => { clearChatSelection(); hideChatFloatbar(); openTemporaryChat(); }),
         chatFloatButton("highlighter", t("chatSel.highlight"), () => { addChatHighlight(data); clearChatSelection(); hideChatFloatbar(); }),
       ];
@@ -5933,7 +5950,7 @@ function answerColors() {
   let dark = false; try { dark = !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); } catch (e) {}
   return NPR.readingColors(dark ? "dark" : "light", prefs.highlight || "");
 }
-async function toggleAnswerReading(key, body, fallbackText) {
+async function toggleAnswerReading(key, body, fallbackText, fromOffset) {
   if (!voicePlayer) return;
   if (answerReading && answerReading.key === key) { stopAnswerReading(); return; }
   if (voicePlayer.isActive(key)) { voicePlayer.stop(); return; }
@@ -5942,7 +5959,21 @@ async function toggleAnswerReading(key, body, fallbackText) {
   if (blocker) { updateListenButtons(); showVoiceSetup(blocker); return; }
   const plan = NDR.buildDomPlan([body], Object.assign({}, NPR, { isReferencesHeading: () => false }), { skip: ANSWER_SKIP });
   if (!plan.sentences.length) return toggleListen(key, fallbackText, "markdown");
-  startAnswerReading({ key, body, doc: document, pv: {}, plan, current: -1, token: 0 }, 0);
+  let first = 0;
+  if (Number.isFinite(fromOffset) && fromOffset > 0) {
+    let found = false, next = -1, last = 0;
+    for (let i = 0; i < plan.sentences.length; i++) {
+      const s = plan.sentences[i];
+      const start = chatTextOffset(body, s.range.sn, s.range.so);
+      const end = chatTextOffset(body, s.range.en, Math.min(s.range.eo, (s.range.en.nodeValue || "").length));
+      if (start < 0 || end <= start) continue;
+      last = i;
+      if (next < 0 && start > fromOffset) next = i;
+      if (fromOffset >= start && fromOffset < end) { first = i; found = true; break; }
+    }
+    if (!found) first = next >= 0 ? next : last;
+  }
+  startAnswerReading({ key, body, doc: document, pv: {}, plan, current: -1, token: 0 }, first);
 }
 function startAnswerReading(session, first) {
   if (paperSession) stopPaperReading();
@@ -6411,6 +6442,74 @@ const ABOUT = {
   ],
 };
 const ORCID_MARK = '<svg class="nd-orcid" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#a6ce39"/><text x="12" y="16.2" text-anchor="middle" font-family="-apple-system,Segoe UI,Arial,sans-serif" font-size="11.5" font-weight="700" fill="#fff">iD</text></svg>';
+// A Zotero mark for the download table (the app icon is a white Z on Zotero red).
+const ZOTERO_MARK = '<svg class="nd-zotero-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect width="24" height="24" rx="5" fill="#cc2936"/><path d="M7 7h10v2.25L10.55 16H17v2H7v-2.25L13.45 9H7z" fill="#fff"/></svg>';
+const INFO_STATS_URL = "https://raw.githubusercontent.com/jorgepb96/nodus-for-zotero/download-stats/github-release-downloads.json";
+const INFO_LATEST_URL = "https://api.github.com/repos/jorgepb96/nodus-for-zotero/releases/latest";
+let infoStatsCache = null;
+let infoStatsAt = 0;
+let infoStatsPromise = null;
+function infoReleaseDownloads(release) {
+  const assets = release && Array.isArray(release.assets) ? release.assets : [];
+  return assets
+    .filter((asset) => asset && asset.name === "nodus-zotero.xpi")
+    .reduce((sum, asset) => sum + Math.max(0, Number(asset.download_count) || 0), 0);
+}
+async function fetchInfoStats() {
+  if (infoStatsCache && Date.now() - infoStatsAt < 5 * 60 * 1000) return infoStatsCache;
+  if (infoStatsPromise) return infoStatsPromise;
+  infoStatsPromise = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const [snapshotResult, latestResult] = await Promise.allSettled([
+        fetch(INFO_STATS_URL, { cache: "no-store", signal: controller.signal }).then((response) => response.ok ? response.json() : Promise.reject(new Error("download-stats-" + response.status))),
+        fetch(INFO_LATEST_URL, { cache: "no-store", headers: { Accept: "application/vnd.github+json" }, signal: controller.signal }).then((response) => response.ok ? response.json() : Promise.reject(new Error("latest-release-" + response.status))),
+      ]);
+      const snapshot = snapshotResult.status === "fulfilled" ? snapshotResult.value : null;
+      const release = latestResult.status === "fulfilled" ? latestResult.value : null;
+      if (!snapshot && !release) throw new Error("download-stats-unavailable");
+      const rawTotal = snapshot ? Number(snapshot.total) : NaN;
+      const rawLatestTotal = snapshot && snapshot.latest ? Number(snapshot.latest.total) : NaN;
+      infoStatsCache = {
+        total: Number.isFinite(rawTotal) && rawTotal >= 0 ? rawTotal : null,
+        latestVersion: (release && release.tag_name) || (snapshot && snapshot.latest && snapshot.latest.version) || null,
+        latestTotal: release ? infoReleaseDownloads(release) : (Number.isFinite(rawLatestTotal) && rawLatestTotal >= 0 ? rawLatestTotal : null),
+        updatedAt: snapshot && snapshot.updatedAt ? String(snapshot.updatedAt) : null,
+      };
+      infoStatsAt = Date.now();
+      return infoStatsCache;
+    } finally {
+      clearTimeout(timer);
+      infoStatsPromise = null;
+    }
+  })();
+  return infoStatsPromise;
+}
+function fillInfoStats(host) {
+  const total = host.querySelector('[data-stat="total"]');
+  const latest = host.querySelector('[data-stat="latest"]');
+  const latestTotal = host.querySelector('[data-stat="latest-total"]');
+  const note = host.querySelector(".nd-stats-note");
+  if (!total || !latest || !latestTotal || !note) return;
+  const dash = "—";
+  fetchInfoStats().then((data) => {
+    if (!host.isConnected) return;
+    total.textContent = data.total == null ? dash : data.total.toLocaleString(state.lang);
+    const version = data.latestVersion ? String(data.latestVersion).replace(/^v/i, "") : "";
+    latest.textContent = version || dash;
+    latest.title = version ? "v" + version : "";
+    latestTotal.textContent = data.latestTotal == null ? dash : data.latestTotal.toLocaleString(state.lang);
+    let text = t("about.statsNote");
+    const when = data.updatedAt ? new Date(data.updatedAt) : null;
+    if (when && Number.isFinite(when.getTime())) text += " " + tf("about.statsUpdated", { date: when.toLocaleString(state.lang) });
+    note.textContent = text;
+  }).catch(() => {
+    if (!host.isConnected) return;
+    total.textContent = dash; latest.textContent = dash; latestTotal.textContent = dash;
+    note.textContent = t("about.statsUnavailable");
+  });
+}
 function pluginVersion() {
   try { return new URLSearchParams(window.location.search).get("v") || ""; } catch (e) { return ""; }
 }
@@ -6431,6 +6530,37 @@ function renderInfo() {
   hero.appendChild(id);
   scroll.appendChild(hero);
   const section = (kicker) => { const s = el("section", "nd-about-sec"); s.appendChild(el("div", "nd-about-kicker", t(kicker))); scroll.appendChild(s); return s; };
+  // Public download counters, in the same compact table as the rest of the family.
+  const stats = section("about.statsKicker");
+  stats.classList.add("nd-about-stats");
+  const statsTable = el("div", "nd-stats-table");
+  statsTable.setAttribute("role", "table");
+  statsTable.setAttribute("aria-label", t("about.statsKicker"));
+  const statsHead = el("div", "nd-stats-row nd-stats-head"); statsHead.setAttribute("role", "row");
+  for (const [key, label] of [["app", "about.stats.app"], ["total", "about.stats.total"], ["latest", "about.stats.latest"], ["latest-total", "about.stats.latestDownloads"]]) {
+    const cell = el("span", "nd-stats-cell nd-stats-" + key, t(label));
+    cell.setAttribute("role", "columnheader");
+    statsHead.appendChild(cell);
+  }
+  statsTable.appendChild(statsHead);
+  const statsRow = el("div", "nd-stats-row nd-stats-body"); statsRow.setAttribute("role", "row");
+  const appCell = el("span", "nd-stats-cell nd-stats-app"); appCell.setAttribute("role", "cell");
+  const zoteroMark = el("span", "nd-stats-icon"); zoteroMark.innerHTML = ZOTERO_MARK;
+  appCell.append(zoteroMark, el("span", "nd-stats-appname", "Nodus for Zotero"));
+  statsRow.appendChild(appCell);
+  const numberCell = (stat, loading) => {
+    const cell = el("span", "nd-stats-cell nd-stats-num", loading);
+    cell.dataset.stat = stat; cell.setAttribute("role", "cell");
+    statsRow.appendChild(cell); return cell;
+  };
+  numberCell("total", "…");
+  numberCell("latest", "…");
+  numberCell("latest-total", "…");
+  statsTable.appendChild(statsRow);
+  stats.appendChild(statsTable);
+  const statsNote = el("div", "nd-stats-note", t("about.statsLoading"));
+  stats.appendChild(statsNote);
+  fillInfoStats(stats);
   const linkBtn = (iconHtml, label, sub, url) => {
     const b = el("button", "nd-about-link"); b.type = "button";
     const i = el("span", "nd-about-link-ico"); i.innerHTML = iconHtml; b.appendChild(i);

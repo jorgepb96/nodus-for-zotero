@@ -808,7 +808,7 @@ test('store: chat highlights survive history with safe offsets and Zotero colour
   ]);
 });
 
-test('chat: selection strip quotes, opens a temporary chat and highlights in yellow', () => {
+test('chat: selection strip copies, quotes, opens a temporary chat and highlights in yellow', () => {
   const js = readSource('zotero-plugin/content/sidebar.js');
   const html = readSource('zotero-plugin/content/sidebar.html');
   const css = readSource('zotero-plugin/content/sidebar.css');
@@ -817,7 +817,14 @@ test('chat: selection strip quotes, opens a temporary chat and highlights in yel
   for (const fn of ['applyChatHighlights', 'chatSelectionData', 'insertChatQuote', 'addChatHighlight', 'showChatHighlightBar', 'openTemporaryChat']) {
     assert.match(js, new RegExp('function ' + fn + '\\('));
   }
+  assert.match(js, /chatFloatButton\("copy"/);
+  assert.match(js, /copyToClipboard\(data\.rawText\)/);
+  assert.match(js, /chatSel\.copied/);
+  assert.match(js, /chatFloatButton\("volume"/);
+  assert.match(js, /toggleAnswerReading\(key, data\.body, data\.rawText, data\.start\)/);
+  assert.match(js, /chatSel\.listen/);
   assert.match(js, /insertChatQuote\(data\.text\)/);
+  assert.match(js, /input\.scrollTop = 0;/);
   assert.match(js, /openTemporaryChat\(\)/);
   assert.match(js, /addChatHighlight\(data\)/);
   assert.match(js, /color: "#ffd400"/);
@@ -3565,6 +3572,22 @@ test('about: header name, Info button and the Info screen with author, apps and 
   const css = readSource('zotero-plugin/content/sidebar.css');
   assert.match(css, /\.nd-about-hero \{ display: flex; align-items: center; gap: 11px; padding: 12px 14px;/, 'a compact identity row, not a tall hero');
   assert.match(css, /\.nd-about-links \{ display: grid; grid-template-columns: 1fr;/, 'GitHub and ORCID buttons the same size');
+});
+
+test('info: the download table shows the Zotero icon, totals and the latest release count', () => {
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  const css = readSource('zotero-plugin/content/sidebar.css');
+  assert.match(js, /const ZOTERO_MARK = '<svg class="nd-zotero-mark"/, 'a local Zotero mark, no remote asset');
+  assert.match(js, /const INFO_STATS_URL = "https:\/\/raw\.githubusercontent\.com\/jorgepb96\/nodus-for-zotero\/download-stats\/github-release-downloads\.json"/);
+  assert.match(js, /const INFO_LATEST_URL = "https:\/\/api\.github\.com\/repos\/jorgepb96\/nodus-for-zotero\/releases\/latest"/);
+  assert.match(js, /section\("about\.statsKicker"\)/);
+  assert.match(js, /cell\.dataset\.stat = stat/);
+  assert.match(js, /latestTotal\.textContent/);
+  assert.match(js, /about\.stats\.latestDownloads/);
+  assert.match(js, /infoStatsCache && Date\.now\(\) - infoStatsAt < 5 \* 60 \* 1000/);
+  assert.match(css, /\.nd-stats-table \{[^}]*display: flex/);
+  assert.match(css, /\.nd-stats-icon svg \{/);
+  assert.match(css, /\.nd-stats-num \{[^}]*text-align: right/);
 });
 
 test('listen: voices by model and languages, pause that always works, speed at once, highlight colours', () => {
