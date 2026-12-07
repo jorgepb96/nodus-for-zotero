@@ -130,6 +130,35 @@ test('markdown: ordered lists, fenced code and hr', () => {
   assert.ok(blocks.some((b) => b.type === 'hr'));
 });
 
+test('markdown: chat joins runs of one-sentence paragraphs without touching other markdown', () => {
+  const { NodusMarkdown } = loadModule('markdown.js');
+  const text = '## Heading\n\nOne sentence [[e:a]].\n\nTwo sentence [[e:b]].\n\nThree sentence [[e:c]].\n\nFour sentence [[e:d]].\n\nFive sentence [[e:e]].\n\nA normal paragraph has two sentences. It keeps them together.\n\nLast sentence [[e:f]].';
+  const plain = NodusMarkdown.parse(text);
+  assert.equal(plain.filter(block => block.type === 'paragraph').length, 7, 'default parsing preserves each paragraph');
+  const blocks = NodusMarkdown.parse(text, { mergeSentenceParagraphs: true });
+  const paragraphs = blocks.filter(block => block.type === 'paragraph');
+  assert.equal(blocks[0].type, 'heading', 'the heading is untouched');
+  assert.equal(paragraphs.length, 3, 'the run of five becomes one paragraph; the last one stays separate');
+  assert.equal(paragraphs[0].inline.filter(span => span.type === 'cite').length, 5, 'citations stay inside the merged paragraph');
+  assert.equal(paragraphs[1].inline.filter(span => span.type === 'text').map(span => span.value).join('').trim(), 'A normal paragraph has two sentences. It keeps them together.', 'ordinary paragraphs are untouched');
+  assert.equal(paragraphs[2].inline.filter(span => span.type === 'cite')[0].id, 'f', 'a single trailing paragraph is not merged');
+  const two = NodusMarkdown.parse('One sentence.\n\nTwo sentence.', { mergeSentenceParagraphs: true });
+  assert.equal(two.filter(block => block.type === 'paragraph').length, 2, 'two isolated paragraphs are left alone');
+  const html = NodusMarkdown.toHtml('One.\n\nTwo.\n\nThree.\n\nFour.', { mergeSentenceParagraphs: true });
+  assert.equal((html.match(/<p>/g) || []).length, 1, 'saved chat notes use the same readable paragraphs');
+});
+
+test('markdown: chat renders the merged paragraph option; the prompt asks for connected prose', () => {
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  const util = readSource('zotero-plugin/content/util.js');
+  assert.match(js, /const ANSWER_FORMAT = "ANSWER FORMAT:/);
+  assert.match(js, /NM\.render\(bodyEl, text, renderCite, \{ mergeSentenceParagraphs: true \}\)/);
+  assert.match(js, /md\.toHtml\(text, \{ mergeSentenceParagraphs: true \}\)/);
+  assert.match(js, /inside the paragraph; never start a new paragraph just for a citation/);
+  assert.match(js, /Group related sentences under each heading/);
+  assert.match(util, /Organise the answer in connected paragraphs/);
+});
+
 test('markdown: underscores in identifiers are NOT italicised', () => {
   const { NodusMarkdown } = loadModule('markdown.js');
   const spans = NodusMarkdown.parseInline('use my_snake_case_name here');
@@ -2307,7 +2336,7 @@ test('chat: figure instructions reach both modes; stop, history and autoscroll b
   const js = readSource('zotero-plugin/content/sidebar.js');
   const css = readSource('zotero-plugin/content/sidebar.css');
   assert.match(js, /system \+= "\\n\\n" \+ VISUALS_SYSTEM;/, 'standalone prompt offers figures');
-  assert.match(js, /agentInstructions: \[currentModeLayer\(conversation\), VISUALS_SYSTEM, state\.agentEnabled && NA \? NA\.SYSTEM : ""\]/, 'Link mode carries them in the slot the server appends');
+  assert.match(js, /agentInstructions: \[currentModeLayer\(conversation\), ANSWER_FORMAT, VISUALS_SYSTEM, state\.agentEnabled && NA \? NA\.SYSTEM : ""\]/, 'Link mode carries them in the slot the server appends');
   assert.match(js, /set\("#nd-stop", "square", 22\)/, 'stop square is drawn large');
   assert.match(js, /function thinkBarsSvg\(level, size\)/, 'thinking level drawn as three bars');
   assert.match(js, /btnIco\.innerHTML = thinkBarsSvg\(state\.reasoning, 15\)/);
@@ -3354,8 +3383,8 @@ test('chat modes: a role layer after the fixed rules, chosen per chat, in both m
   const store = readSource('zotero-plugin/content/store.js');
   const html = readSource('zotero-plugin/content/sidebar.html');
   // Standalone: after the base rules; Linked: in agentInstructions, which Nodus appends after its own rules.
-  assert.match(js, /const modeLayer = currentModeLayer\(conversation\);\s*if \(modeLayer\) system \+= "\\n\\n" \+ modeLayer;\s*system \+= "\\n\\n" \+ VISUALS_SYSTEM;/);
-  assert.match(js, /agentInstructions: \[currentModeLayer\(conversation\), VISUALS_SYSTEM/);
+  assert.match(js, /const modeLayer = currentModeLayer\(conversation\);\s*if \(modeLayer\) system \+= "\\n\\n" \+ modeLayer;\s*system \+= "\\n\\n" \+ ANSWER_FORMAT;\s*system \+= "\\n\\n" \+ VISUALS_SYSTEM;/);
+  assert.match(js, /agentInstructions: \[currentModeLayer\(conversation\), ANSWER_FORMAT, VISUALS_SYSTEM/);
   // Per conversation, remembered for new chats, kept by the history compactor.
   assert.match(js, /chatMode: state\.chatMode \|\| "research", sourceScope: state\.sourceScope,/);
   assert.match(js, /if \(state\.conv\) \{ state\.conv\.chatMode = id;/);
