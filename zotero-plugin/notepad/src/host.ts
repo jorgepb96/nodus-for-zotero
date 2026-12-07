@@ -80,7 +80,7 @@ export interface AdvancedDoc {
 }
 export interface HandoffState { docId: string; mode?: string; selection?: { anchorBlock?: string; from: number; to: number } | null; scrollRatio?: number; blocks?: unknown; notes?: unknown; dirty?: boolean; to?: string }
 export interface SessionState { tabs: string[]; active: string; left?: number; right?: number; leftOpen?: boolean; rightOpen?: boolean; rightTab?: string }
-export interface NotepadSettings { lastMode?: string; sort?: string; scope?: 'item' | 'all'; styleId?: string; locale?: string; placement?: 'in-text' | 'note'; aiModel?: string; filters?: unknown; fontSize?: number }
+export interface NotepadSettings { lastMode?: string; sort?: string; scope?: 'item' | 'all'; styleId?: string; locale?: string; placement?: 'in-text' | 'note'; aiModel?: string; writingStyleId?: string; filters?: unknown; fontSize?: number }
 export type AddTarget = { docId: string } | { newNote: { parentID?: number | null; collectionID?: number | null } } | { newDoc: true; title?: string };
 export type Payload =
   | { kind: 'annotation'; libraryID: number; key: string; mode?: string }

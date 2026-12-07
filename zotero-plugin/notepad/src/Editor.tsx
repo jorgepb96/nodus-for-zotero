@@ -371,7 +371,17 @@ export const Editor = forwardRef<EditorHandle, EditorProps>((props, ref) => {
       <BlockNoteView editor={editor as never} editable={editable && !reading} theme={prefersDark() ? 'dark' : 'light'} formattingToolbar={false} sideMenu={false} slashMenu={false} filePanel={false} tableHandles={false}
         onSelectionChange={() => callbacks.current.onSelectionChange?.()}
         onChange={() => { callbacks.current.onChange(read()); notifyHistory(); }}>
-        <FormattingToolbarController formattingToolbar={SelectionToolbar} floatingUIOptions={{ elementProps: { style: { zIndex: 40 } } }} />
+        <FormattingToolbarController
+          formattingToolbar={SelectionToolbar}
+          portalElement={document.body}
+          floatingUIOptions={{
+            elementProps: { style: { zIndex: 40 } },
+            // BlockNote renders the block-type dropdown in its own portal. Without
+            // this exception the floating toolbar dismisses itself on the option's
+            // pointerdown, before its click can change the paragraph style.
+            useDismissProps: { outsidePress: event => !(event.target instanceof Element && event.target.closest('.bn-ak-popover, .bn-select, .bn-ak-select-item, .zs-tb-more')) },
+          }}
+        />
         {editable && !reading && <FilePanelController floatingUIOptions={editorInsertMenuOptions} />}
         {editable && !reading && <SideMenuController sideMenu={InsertSideMenu} floatingUIOptions={editorSideMenuOptions} />}
         {editable && !reading && <TableHandlesController />}
