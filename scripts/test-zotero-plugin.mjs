@@ -4192,7 +4192,7 @@ test('posters: tab, options, gallery and viewer wired; only the open document; s
   assert.match(html, /data-tab="posters" data-i18n-title="tab\.posters"[^>]*><span class="nd-tab-ico" data-ico="image"/);
   assert.ok(html.indexOf('chrome://nodus/content/posters.js') < html.indexOf('chrome://nodus/content/sidebar.js'));
   for (const id of ['nd-pt-model', 'nd-pt-preset', 'nd-pt-style', 'nd-pt-orient', 'nd-pt-scope', 'nd-pt-lang', 'nd-pt-extra', 'nd-pt-generate', 'nd-pt-cancel',
-    'nd-pt-search', 'nd-pt-grid', 'nd-pt-viewer', 'nd-pt-v-in', 'nd-pt-v-out', 'nd-pt-v-fit', 'nd-pt-v-delete', 'nd-pt-v-attach', 'nd-pt-v-save', 'nd-pt-v-meta', 'nd-pt-spinner']) {
+    'nd-pt-search', 'nd-pt-grid', 'nd-pt-viewer', 'nd-pt-v-prev', 'nd-pt-v-next', 'nd-pt-v-count', 'nd-pt-v-in', 'nd-pt-v-out', 'nd-pt-v-fit', 'nd-pt-v-delete', 'nd-pt-v-attach', 'nd-pt-v-save', 'nd-pt-v-meta', 'nd-pt-spinner']) {
     assert.equal((html.match(new RegExp(`id="${id}"`, 'g')) || []).length, 1, id);
   }
   // Posters are only of the document open in the reader.
@@ -4216,6 +4216,14 @@ test('posters: tab, options, gallery and viewer wired; only the open document; s
   assert.match(js, /stage\.addEventListener\("wheel"/); assert.match(js, /stage\.addEventListener\("pointermove"/);
   // The viewer starts under the Nodus header, centres its tools and closes when another tab opens.
   assert.match(js, /const header = \$\("#nd-header"\); v\.style\.top = header \? Math\.round\(header\.getBoundingClientRect\(\)\.bottom\) \+ "px" : "0";/);
+  assert.match(js, /posterState\.shown = shown;/, 'the viewer follows the filtered gallery order');
+  assert.match(js, /function navigatePosterViewer\(delta\)/, 'the viewer can move to the previous or next image');
+  assert.match(js, /syncPosterViewerNav\(view\)/);
+  assert.match(js, /e\.key === "ArrowLeft"\) \{ e\.preventDefault\(\); navigatePosterViewer\(-1\)/, 'arrow keys navigate images');
+  assert.match(html, /id="nd-pt-v-prev"[^>]*data-i18n-title="pt\.previous"/);
+  assert.match(html, /id="nd-pt-v-next"[^>]*data-i18n-title="pt\.next"/);
+  assert.match(css, /\.nd-pt-v-count \{[^}]*text-align: center/);
+  for (const key of ['pt.previous', 'pt.next']) assert.equal((js.match(new RegExp(`"${key.replace('.', '\\.')}":`, 'g')) || []).length, 2, key);
   assert.match(css, /\.nd-pt-v-tools \{ display: flex; align-items: center; justify-content: center;/);
   assert.match(js, /function switchTab\(name\) \{[\s\S]{0,400}if \(name !== "posters" && typeof closePosterViewer === "function" && posterState\.viewer\) closePosterViewer\(\);/);
   // Spinner while generating, on the button and beside the status.
@@ -4400,6 +4408,7 @@ test('concepts: flashcards follow a spaced-repetition schedule; the file is writ
 test('concepts: a tab of its own, linked from the chat, the selection and Study', () => {
   const js = readSource('zotero-plugin/content/sidebar.js');
   const html = readSource('zotero-plugin/content/sidebar.html');
+  const css = readSource('zotero-plugin/content/sidebar.css');
   assert.ok(html.indexOf('chrome://nodus/content/concepts.js') < html.indexOf('chrome://nodus/content/sidebar.js'));
   assert.match(html, /data-tab="concepts" data-i18n-title="tab\.concepts"[^>]*><span class="nd-tab-ico" data-ico="library"/);
   assert.match(html, /<section id="nd-panel-concepts" class="nd-panel nd-posters-panel nd-concepts-panel"[^>]*data-panel="concepts" hidden>\s*<div id="nd-cn-root"/);
@@ -4410,6 +4419,12 @@ test('concepts: a tab of its own, linked from the chat, the selection and Study'
   assert.match(js, /const extraContext = \[NU \? NU\.buildItemsSummary\(liveItems\) : "", conceptContext\(conversation\)\]/, 'Linked chat too');
   assert.match(js, /if \(mode === "cards"\) return NC && cnState\.lib && NC\.cards\(cnState\.lib\)\.length \? "" : t\("cn\.noCards"\);/, 'flashcards need no open document');
   assert.match(js, /if \(g === 0\) flashState\.cards\.push/, '"Again" comes back in the same session');
+  assert.match(js, /scope: "all"/, 'the concept library defaults to all documents');
+  assert.match(js, /function conceptScopedLibrary\(\)[\s\S]{0,500}cnState\.scope !== "document"[\s\S]{0,500}definition\.source\.docKey/, 'the current-document filter matches definition sources');
+  assert.match(js, /function conceptScopeControl\(\)/, 'the two scopes have a visible control');
+  assert.match(js, /conceptSourcesView\(scoped\)[\s\S]{0,200}conceptNetworkView\(scoped\)/, 'sources and network respect the scope');
+  assert.match(js, /const fresh = conceptListNode\(lib\)/, 'searching keeps the active scope');
+  assert.match(css, /\.nd-cn-scope-btn--active/, 'the selected scope is highlighted');
   // The AI only fills the form: saving is always the user's click.
   assert.match(js, /f\.status = t\("cn\.reviewBeforeSaving"\);/);
   const keys = [...new Set([...js.matchAll(/t\("(cn\.[a-zA-Z.]+)"\)|tf\("(cn\.[a-zA-Z.]+)"/g)].map((m) => m[1] || m[2]))];
@@ -4419,6 +4434,7 @@ test('concepts: a tab of its own, linked from the chat, the selection and Study'
   for (const k of ['equivalent', 'opposite', 'derives', 'partOf', 'reinterprets', 'related']) { both('cn.rel.' + k); both('cn.relIn.' + k); }
   for (const k of ['again', 'hard', 'good', 'easy']) both('cn.grade.' + k);
   for (const k of ['cn.workingPersonal', 'cn.workingSynthesis', 'cn.editConcept', 'cn.newConcept', 'cn.editDefinition', 'cn.addToConcepts', 'cn.saveDefinition', 'qz.a.cards', 'qz.s.cards', 'qz.s.cardsAll', 'qz.s.cardsNone', 'msg.toConcepts', 'sel.toConcepts', 'tab.concepts']) both(k);
+  for (const k of ['cn.scopeLabel', 'cn.scopeDoc', 'cn.scopeAll', 'cn.scopeNoDoc', 'cn.emptyDocTitle', 'cn.emptyDocText']) both(k);
 });
 
 test('study: progress from the stored answers; review picks the questions answered wrong last', () => {

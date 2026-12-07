@@ -1199,6 +1199,7 @@ button.nd-conn--checking { cursor: progress; opacity: 0.8; }
 .nd-pt-v-tools .nd-iconbtn:disabled { color: rgba(229,231,235,0.4); background: transparent; }
 .nd-pt-v-tools .nd-iconbtn:hover { background: rgba(255,255,255,0.12); color: #fff; }
 .nd-pt-v-zoom { min-width: 44px; text-align: center; font-size: 11.5px; font-variant-numeric: tabular-nums; color: #d1d5db; }
+.nd-pt-v-count { min-width: 46px; text-align: center; font-size: 10.5px; font-variant-numeric: tabular-nums; color: rgba(243, 244, 246, 0.72); }
 .nd-pt-v-btn { color: #e5e7eb; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.25); min-height: 28px; padding: 2px 9px; }
 .nd-pt-v-btn:hover { background: rgba(255,255,255,0.12); color: #fff; }
 .nd-pt-v-tools .nd-pt-v-danger:hover { background: rgba(220, 38, 38, 0.25); color: #fecaca; }
@@ -1413,6 +1414,13 @@ button.nd-conn--checking { cursor: progress; opacity: 0.8; }
 .nd-cn-new { flex: 0 0 auto; }
 .nd-cn-small { min-height: 28px !important; padding: 3px 10px !important; }
 .nd-cn-stat .nd-qz-stat-value { color: var(--nd-accent-text); }
+.nd-cn-scope { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nd-cn-scope-label { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--nd-muted); }
+.nd-cn-scope-seg { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--nd-border); border-radius: 8px; background: var(--nd-card); }
+.nd-cn-scope-btn { padding: 4px 9px; border: 0; border-radius: 6px; background: transparent; color: var(--nd-muted); font: inherit; font-size: 11.5px; cursor: pointer; }
+.nd-cn-scope-btn:hover:not(:disabled) { color: var(--nd-fg); background: var(--nd-bg); }
+.nd-cn-scope-btn--active, .nd-cn-scope-btn[aria-pressed="true"] { background: var(--nd-accent-soft); color: var(--nd-accent-text); font-weight: 700; }
+.nd-cn-scope-btn:disabled { opacity: .45; cursor: default; }
 .nd-cn-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--nd-card); border: 1px solid var(--nd-border); overflow-x: auto; scrollbar-width: none; }
 .nd-cn-tab { flex: 1 1 0; min-width: max-content; padding: 6px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--nd-muted); font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .nd-cn-tab:hover { color: var(--nd-fg); }
