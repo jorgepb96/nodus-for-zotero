@@ -327,7 +327,9 @@
     box = card.nextElementSibling && card.nextElementSibling.classList.contains("nd-oc-offer") ? card.nextElementSibling : null;
     const job = OS.jobFor(doc.att.libraryID, doc.att.key);
     const active = job && (job.status === "queued" || job.status === "running");
-    if (!active && !(s && core.needsOcr(s))) return remove();
+    // An approximate state is only an index estimate: never offer OCR from it. The
+    // real, cached per-page analysis is what can say that pages truly lack text.
+    if (!active && !(s && !s.approximate && core.needsOcr(s))) return remove();
     if (!box) { box = h("div", { class: "nd-oc-offer", role: "note" }); card.after(box); }
     const name = toolLabel(tool, ctx);
     box.replaceChildren();

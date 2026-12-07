@@ -738,12 +738,7 @@ async function quickEstimates(attachmentIDs) {
     }
     for (const r of rows) {
       const total = Number(r.totalPages) || 0;
-      const pages = Math.max(1, Number(r.indexedPages) || total || 1);
-      const chars = Number(r.indexedChars) || 0;
-      let state = "unknown";
-      if (chars > 0) state = chars / pages < 60 ? "scanned" : "text";
-      else if (words) { const n = words.get(r.itemID) || 0; state = n / Math.min(pages, 40) < 3 ? "scanned" : "text"; }
-      else if (total > 0) state = "scanned"; // indexed, but no text at all
+      const state = core.estimateState(r, words ? words.get(r.itemID) : undefined);
       out.set(r.itemID, { state, approximate: true, pages: total, counts: {}, needs: [] });
     }
   }

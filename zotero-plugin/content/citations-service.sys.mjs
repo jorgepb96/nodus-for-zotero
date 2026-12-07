@@ -132,11 +132,16 @@ function onNotify(event, type, ids) {
   const libs = new Set(includedLibraries());
   for (const id of ids) {
     availabilityCache.clear(); // an attachment, its file or its parent changed
+    const item = Zotero.Items.get(id);
+    if (item && item.isAttachment && item.isAttachment()) {
+      // Replacing a PDF (for example after deleting pages) changes its page geometry:
+      // tell the open reader so it re-analyses instead of keeping old marks.
+      if (event === "modify") emit("document", { id });
+      continue;
+    }
     if (!index) continue;
     if (event === "delete" || event === "trash") { if (index.get(id)) { index.remove(id); library = true; } continue; }
-    const item = Zotero.Items.get(id);
     if (!item) continue;
-    if (item.isAttachment && item.isAttachment()) continue;
     if (indexable(item) && libs.has(item.libraryID)) { index.put(makeRecord(fieldsOf(item))); library = true; }
     else if (index.get(id)) { index.remove(id); library = true; }
   }
@@ -235,7 +240,7 @@ function docKeyOf(attachment) { return attachment.libraryID + "_" + attachment.k
 function detectOptions() {
   return { body: !!pref("body"), notes: !!pref("notes"), endnotes: !!pref("endnotes"), bibliography: !!pref("bibliography"), abbreviated: !!pref("abbreviated") };
 }
-async function fileStamp(attachment) {
+export async function fileStamp(attachment) {
   try {
     const path = await attachment.getFilePathAsync();
     if (!path) return null;
@@ -602,7 +607,7 @@ export async function shutdown() {
 export const CitationService = {
   start, shutdown, onChange, pref, setPref, colors, t, availableLibraries, includedLibraries, ensureIndex, indexSize,
   availability, fingerprint, confirmMatch, unlinkMatch, dismiss, restoreDismissed, forgetConfirmed,
-  cachedAnalysis, storeAnalysis, clearCache, analyze, resolveDocument, docKeyOf,
+  cachedAnalysis, storeAnalysis, clearCache, analyze, resolveDocument, docKeyOf, fileStamp,
   openItem, locate, copyReference, findPdf, createItem, searchOnline, addToCanvas, searchLibrary, describe,
   rangeRects, DEFAULTS, DEFAULT_COLORS,
 };

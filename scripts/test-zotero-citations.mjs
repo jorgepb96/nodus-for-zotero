@@ -408,6 +408,11 @@ test('wiring: reader, Settings, Backup and the XPI', () => {
   assert.doesNotMatch(reader, /fetch\(|XMLHttpRequest|https?:\/\//, 'the reader layer makes no network request');
   const svc = read('zotero-plugin/content/citations-service.sys.mjs');
   assert.match(svc, /enabled: false/, 'off until the user turns it on');
+  assert.match(svc, /if \(event === "modify"\) emit\("document", \{ id \}\)/, 'changing a PDF tells open readers to re-analyse');
+  assert.match(svc, /export async function fileStamp\(attachment\)/, 'the file stamp is available to the reader');
+  assert.match(reader, /state\.fileStamp = await S\.fileStamp\(attachment\)/, 'each analysis records the file stamp');
+  assert.match(reader, /setInterval\(\(\) => \{ checkFileStamp\(state\)/, 'external edits are polled while the reader is open');
+  assert.match(reader, /if \(ev\.kind === "document"\)/, 'attachment changes trigger a refresh');
   // External lookups only from explicit actions.
   const online = svc.slice(svc.indexOf('export function searchOnline'), svc.indexOf('export', svc.indexOf('export function searchOnline') + 10));
   assert.equal([...svc.matchAll(/Zotero\.launchURL\(/g)].length, [...online.matchAll(/Zotero\.launchURL\(/g)].length);

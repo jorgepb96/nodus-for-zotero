@@ -218,6 +218,23 @@ export function summarizeAnalysis(analysis) {
 export function needsOcr(summary) {
   return !!summary && ["scanned", "partial"].includes(summary.state);
 }
+// The fast estimate used before the real engine analysis (when it is not cached): Zotero's
+// fulltext row and, on older schemas, its word count. Zotero 10 leaves indexedChars NULL for
+// most indexed items, so a missing character count must never be read as "scanned": unknown
+// is the honest answer, and the tools do not offer OCR from an unknown estimate.
+export function estimateState(row, words) {
+  const raw = row && row.indexedChars;
+  const hasChars = raw !== null && raw !== undefined && Number.isFinite(Number(raw));
+  const chars = Number(raw) || 0;
+  const total = Number(row && row.totalPages) || 0;
+  const pages = Math.max(1, Number(row && row.indexedPages) || total || 1);
+  if (hasChars && chars > 0) return chars / pages < 60 ? "scanned" : "text";
+  if (words != null && Number.isFinite(Number(words))) {
+    const n = Number(words) || 0;
+    return n / Math.min(pages, 40) < 3 ? "scanned" : "text";
+  }
+  return "unknown";
+}
 
 // ── scope: which pages to recognise ────────────────────────────────────────
 export const SCOPES = ["missing", "all", "redo", "current", "range", "sections"];
