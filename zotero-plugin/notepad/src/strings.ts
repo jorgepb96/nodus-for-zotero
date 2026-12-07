@@ -160,6 +160,7 @@ const S = {
   'tool.manuscript': ['Manuscrito', 'Manuscript'],
   'tool.subscript': ['Subíndice', 'Subscript'],
   'tool.superscript': ['Superíndice', 'Superscript'],
+  'tool.moreFormat': ['Más formato', 'More formatting'],
   'group.academic': ['Académico', 'Academic'],
   'group.insert': ['Inserción', 'Insert'],
   'callout.info': ['Información', 'Information'],

@@ -296,12 +296,39 @@ button.zs-link-chip { max-width: 220px; overflow: hidden; text-overflow: ellipsi
 .zs-editor .bn-block-outer[data-selected="true"] { background: var(--nd-accent-soft); }
 .zs-editor a { color: var(--nd-accent-text); text-decoration: underline; text-decoration-color: var(--nd-accent-line); text-underline-offset: 2px; }
 .zs-editor .bn-toolbar, .zs-editor .bn-menu, .bn-toolbar, .bn-menu, .bn-suggestion-menu { font-family: -apple-system, "Segoe UI", system-ui, sans-serif; font-size: 12px; }
-.bn-toolbar.bn-formatting-toolbar { max-width: calc(100vw - 16px); flex-wrap: wrap; row-gap: 2px; background: var(--nd-bg); color: var(--nd-fg); border: 1px solid var(--nd-border); border-radius: 9px; box-shadow: var(--nd-shadow); }
+.bn-toolbar.bn-formatting-toolbar {
+  position: relative; max-width: calc(100vw - 16px); flex-wrap: wrap; align-items: center;
+  gap: 2px; padding: 3px; overflow: visible; background: var(--nd-bg); color: var(--nd-fg);
+  border: 1px solid var(--nd-border); border-radius: 9px; box-shadow: var(--nd-shadow);
+}
 .bn-toolbar .bn-button, .bn-toolbar button { color: var(--nd-fg); }
-.bn-toolbar button:is(:hover, [data-selected], [aria-pressed="true"]) { background: var(--nd-accent-soft); color: var(--nd-accent-text); }
-.zs-tb-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 5px; border: 0; border-radius: 6px; background: transparent; color: var(--nd-fg); cursor: pointer; }
-.zs-tb-btn:hover { background: var(--nd-accent-soft); color: var(--nd-accent-text); }
+.bn-toolbar.bn-formatting-toolbar button:is(:hover, [data-selected], [aria-pressed="true"], [aria-expanded="true"]) { background: var(--nd-accent-soft); color: var(--nd-accent-text); }
+/* Native BlockNote buttons were 40px tall beside 28px custom ones, which made the
+   bubble uneven. Every control now shares one compact height and padding. */
+.bn-toolbar.bn-formatting-toolbar .bn-ak-button,
+.bn-toolbar.bn-formatting-toolbar .zs-tb-btn {
+  display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 5px;
+  box-sizing: border-box; height: 28px; min-height: 28px; padding: 0 6px;
+  border: 0; border-radius: 6px; background: transparent; box-shadow: none;
+  color: var(--nd-fg); font: inherit; font-size: 12.5px; font-weight: 500; line-height: 1;
+  text-decoration: none; white-space: nowrap; user-select: none; -webkit-user-select: none; cursor: pointer;
+}
+.bn-toolbar.bn-formatting-toolbar button:is(:focus-visible, [data-focus-visible]) { outline: 2px solid var(--nd-accent-line); outline-offset: 1px; }
+.zs-tb-btn { min-width: 28px; }
 .zs-tb-glyph { font: 600 12px/1 var(--zs-serif); }
+.zs-tb-glyph sub, .zs-tb-glyph sup { font-size: 8px; line-height: 0; }
+/* Advanced controls: a small horizontal bubble, right-aligned with the bar. */
+.zs-tb-more {
+  position: absolute; right: 0; z-index: 5; display: flex; align-items: center; gap: 2px;
+  box-sizing: border-box; padding: 3px; white-space: nowrap;
+  background: var(--nd-bg); border: 1px solid var(--nd-border); border-radius: 8px;
+  box-shadow: var(--nd-shadow); animation: zs-tb-more-in 100ms ease-out;
+}
+.zs-tb-more[data-place="below"] { top: calc(100% + 6px); }
+.zs-tb-more[data-place="above"] { bottom: calc(100% + 6px); animation-name: zs-tb-more-in-up; }
+@keyframes zs-tb-more-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@keyframes zs-tb-more-in-up { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .zs-tb-more { animation: none; } }
 .bn-side-menu { color: var(--nd-muted); }
 .zs-editor--reading .bn-side-menu, .zs-editor--reading .bn-formatting-toolbar { display: none !important; }
 .zs-editor--reading .bn-editor { font-size: 16px; line-height: 1.75; }

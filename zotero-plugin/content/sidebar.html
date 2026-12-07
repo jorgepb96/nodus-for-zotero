@@ -313,6 +313,12 @@
           <button id="nd-ol-regen" class="nd-iconbtn nd-ol-statusbtn" type="button" data-i18n-title="ol.regenerateShort" title="Regenerate the outline" hidden></button>
         </div>
 
+        <div id="nd-ol-search" class="nd-ol-search" role="search" hidden>
+          <span class="nd-ol-search-ico" data-ico="search" aria-hidden="true"></span>
+          <input id="nd-ol-search-input" type="search" autocomplete="off" spellcheck="false" aria-controls="nd-ol-tree" data-i18n-ph="ol.search" data-i18n-aria="ol.search" placeholder="Search the outline…" aria-label="Search the outline" />
+          <button id="nd-ol-search-clear" class="nd-ol-search-x" type="button" data-i18n-title="ol.searchClear" title="Clear search" hidden></button>
+        </div>
+
         <div id="nd-ol-detect" class="nd-ol-detect" hidden>
           <span class="nd-ol-detect-ico" data-ico="search" aria-hidden="true"></span>
           <div class="nd-ol-detect-main">
@@ -341,6 +347,11 @@
             <p id="nd-ol-empty-hint" class="nd-ol-empty-hint"></p>
           </div>
           <div id="nd-ol-tree" class="nd-ol-tree" role="tree" data-i18n-aria="ol.title" aria-label="Outline"></div>
+          <div id="nd-ol-noresults" class="nd-ol-noresults" role="status" hidden>
+            <span class="nd-ol-noresults-ico" data-ico="search" aria-hidden="true"></span>
+            <span class="nd-ol-noresults-title" data-i18n="ol.searchNoMatch">No section matches.</span>
+            <span class="nd-ol-noresults-hint" data-i18n="ol.searchNoMatchHint">Try other words or clear the search.</span>
+          </div>
           <button id="nd-ol-add" class="nd-ol-add" type="button"><span class="nd-ol-add-ico" data-ico="plus" aria-hidden="true"></span><span data-i18n="ol.addSection">Add section</span></button>
         </div>
       </div>

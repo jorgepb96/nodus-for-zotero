@@ -6051,6 +6051,24 @@ test('outline: the UI is a sidebar tool with its own tab, card, fixed controls a
   for (const key of markupKeys) assert.equal((js.match(new RegExp('"' + key.replace(/\./g, '\\.') + '":', 'g')) || []).length, 2, key + ' in both languages');
 });
 
+test('outline search: filters headings, keeps their ancestors and offers a no-match state', () => {
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  const html = readSource('zotero-plugin/content/sidebar.html');
+  const css = readSource('zotero-plugin/content/sidebar.css');
+  const panel = html.slice(html.indexOf('<section id="nd-panel-outline"'), html.indexOf('<section id="nd-panel-notes"'));
+  assert.match(panel, /id="nd-ol-search-input" type="search"[^>]*aria-controls="nd-ol-tree"/);
+  assert.ok(panel.indexOf('id="nd-ol-search"') < panel.indexOf('id="nd-ol-detect"'), 'the search box sits under the status bar');
+  assert.match(panel, /id="nd-ol-noresults"[^>]*hidden/);
+  assert.match(js, /function outlineFold\(value\)[\s\S]{0,220}normalize\("NFKD"\)/, 'case, accents and punctuation are folded');
+  assert.match(js, /const rows = NO\.rows\(entries, new Set\(\)\)\.filter\(\(row\) => keep\.has\(row\.index\)\)/, 'matching headings keep their ancestors');
+  assert.match(js, /else if \(search\) count\.textContent = tf\("ol\.searchCount", \{ shown: search\.matched, total: search\.total \}\)/, 'the counter says how many matches remain');
+  assert.match(js, /const reset = \(\) => outlineClearSearch\(true\);/, 'Escape and the clear button empty the query');
+  assert.match(js, /wireOutlineSearch\(\);/);
+  assert.match(css, /\.nd-ol-search \{[^}]*display: flex;[^}]*margin: 8px 12px 0/);
+  assert.match(css, /\.nd-ol-search input \{[^}]*border-radius: 9px/);
+  assert.match(css, /\.nd-ol-noresults \{[^}]*text-align: center/);
+});
+
 test('custom properties validate dates, URLs, booleans and numeric sorting', () => {
   assert.equal(normalizeValue({ type: 'date' }, '2024-02-29'), '2024-02-29');
   assert.throws(() => normalizeValue({ type: 'date' }, '2025-02-29'));
