@@ -5505,6 +5505,12 @@ test('automatic preparation: a busy chat no longer cancels it; pause and stop do
     await job;
     assert.equal(sidebar.run('automaticPreparation.job'), null);
     assert.equal(sidebar.run('state.indexPaused'), false);
+    assert.equal(sidebar.run('state.indexingStopped'), true);
+    const before = sidebar.counts();
+    await sidebar.run('scheduleAutomaticPreparation(10)');
+    await sidebar.run('runAutomaticPreparation()');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    assert.deepEqual(sidebar.counts(), before, 'stop prevents retries for the rest of the session');
   } finally { await sidebar.close(); }
 });
 
@@ -5534,11 +5540,14 @@ test('indexing: pause and stop sit on the progress bar and chats no longer cance
   assert.match(js, /async function waitWhileIndexPaused\(signal\)/);
   assert.match(js, /async function stopIndexing\(\)/);
   assert.match(js, /state\.indexPaused = !state\.indexPaused/);
+  assert.match(js, /state\.indexingStopped = true/);
+  assert.match(js, /!state\.indexingStopped/, 'stop disables automatic preparation for the session');
+  assert.match(js, /state\.embeddingSwitch \|\| state\.indexingStopped/, 'a stopped index does not start a background pass');
   const run = js.slice(js.indexOf('async function generateAssistant()'), js.indexOf('// No context: the conversation only'));
   assert.ok(!run.includes('pauseAutomaticPreparation('), 'a question no longer pauses indexing');
   assert.ok(!run.includes('cancelBackgroundEmbeddings('), 'a question no longer cancels indexing');
   assert.match(js, /if \(state\.embedPromise\) return state\.embedPromise;/, 'a full pass is not restarted from under a question');
-  for (const key of ['evidence.pauseIndex', 'evidence.resumeIndex', 'evidence.stopIndex', 'evidence.indexPaused']) assert.equal((js.match(new RegExp(`"${key.replace(/\./g, '\\.')}":`, 'g')) || []).length, 2, key);
+  for (const key of ['evidence.pauseIndex', 'evidence.resumeIndex', 'evidence.stopIndex', 'evidence.indexPaused', 'evidence.stoppedSession']) assert.equal((js.match(new RegExp(`"${key.replace(/\./g, '\\.')}":`, 'g')) || []).length, 2, key);
 });
 
 test('automatic preparation: failed downloads back off and leave the chat enabled', async () => {
