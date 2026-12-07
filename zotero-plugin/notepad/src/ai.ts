@@ -12,12 +12,16 @@ export type AiAction = 'spelling' | 'rephrase' | 'translate' | 'style' | 'summar
 export const AI_ACTIONS: AiAction[] = ['spelling', 'rephrase', 'style', 'summarize', 'expand', 'translate'];
 
 /** The fixed writing styles offered by the header menu. No user-made styles. */
-export type WritingStyleId = 'formal' | 'academic' | 'simplify';
-export const WRITING_STYLE_IDS: WritingStyleId[] = ['formal', 'academic', 'simplify'];
+export type WritingStyleId = 'formal' | 'academic' | 'simplify' | 'complete';
+export const WRITING_STYLE_IDS: WritingStyleId[] = ['formal', 'academic', 'simplify', 'complete'];
+export function isWritingStyleId(value: unknown): value is WritingStyleId {
+  return typeof value === 'string' && (WRITING_STYLE_IDS as string[]).includes(value);
+}
 const WRITING_STYLE_INSTRUCTIONS: Record<WritingStyleId, string> = {
   formal: 'Raise the register and formal correctness of the passage without making it artificial or bureaucratic.',
   academic: 'Rewrite the passage in an academic register with conceptual precision and explicit transitions between ideas.',
   simplify: 'Simplify the passage: shorter sentences, plainer wording and a direct order, without losing ideas, data or nuance.',
+  complete: 'Complete the marked gaps in the passage and return the whole passage with those gaps filled. A gap is the literal marker [complete], [completar], a lone asterisk (*) used as a gap, or a bracketed instruction such as [add a sentence about the causes]. Follow the instruction inside a bracket exactly, and replace the marker or the instruction itself. Bracketed citation numbers and reference markers (for example [12]) are not instructions: preserve them. Preserve all other words, citations, references, names, numbers and formatting exactly. If there is no marked gap, return the passage unchanged.',
 };
 const INSTRUCTIONS: Record<AiAction, string> = {
   spelling: 'Correct spelling, grammar and punctuation only. Keep every word that is already correct, the wording, the register and the meaning.',
@@ -28,9 +32,20 @@ const INSTRUCTIONS: Record<AiAction, string> = {
   expand: 'Develop the passage with more explanation of what it already says. Do not add facts, sources, references, quotations or data that are not in the passage.',
 };
 
-interface ModelRef { provider: string; model: string }
+export interface ModelRef { provider: string; model: string }
 const g = globalThis as any;
 function stores(): { NS: any; NP: any } { return { NS: g.NodusStore, NP: g.NodusProviders }; }
+/** The style and model saved by the header menu, with the same defaults as the menu. */
+export function writingStyleChoice(): { styleId: WritingStyleId; model: ModelRef | null } {
+  const settings = g.NodusNotepadService?.getSettings?.() || {};
+  const styleId = isWritingStyleId(settings.writingStyleId) ? settings.writingStyleId : 'academic';
+  const raw = String(settings.aiModel || '');
+  const at = raw.indexOf('::');
+  const saved = at > 0 ? { provider: raw.slice(0, at), model: raw.slice(at + 2) } : null;
+  const model = saved || aiModel()?.model || aiModelOptionsSync()[0] || null;
+  return { styleId, model };
+}
+
 export function aiModel(): { mode: string; model: ModelRef } | null {
   try {
     const { NS } = stores();
