@@ -1,9 +1,9 @@
 name: Download stats
 
 # Twice a day and after every published release, count the downloads of
-# every installer and write them to the download-stats branch, which the
-# README badges read. GitHub keeps only running totals, so the branch also
-# keeps a dated history. main is never written.
+# every installer and write them, the dated history and the README badges as
+# SVG files to the download-stats branch, so the badges do not depend on an
+# external service or its image cache. main is never written.
 on:
   schedule:
     - cron: "23 6,18 * * *"
@@ -29,6 +29,7 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
           sparse-checkout: |
+            scripts/download-badges.mjs
             scripts/release-downloads.mjs
             scripts/write-download-stats.mjs
           sparse-checkout-cone-mode: false
@@ -55,7 +56,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add github-release-downloads.json history.jsonl
+          git add github-release-downloads.json history.jsonl badges
           if git diff --cached --quiet; then echo "No change"; exit 0; fi
           git commit -q -m "Download counters $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q origin download-stats
