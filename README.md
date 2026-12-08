@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/jorgepb96/nodus-for-zotero/releases/latest/download/nodus-zotero.xpi"><img alt="Download Nodus for Zotero" src="https://img.shields.io/badge/Download_the_XPI-cc2936?style=for-the-badge&amp;logo=zotero&amp;logoColor=white"></a>
   <a href="https://github.com/jorgepb96/nodus"><img alt="Part of the Nodus family" src="https://img.shields.io/badge/Part_of_the_Nodus_family-6d28d9?style=for-the-badge&amp;logo=github&amp;logoColor=white"></a>
-  <a href="https://github.com/jorgepb96/nodus-for-zotero/releases"><img alt="Total Nodus for Zotero downloads" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjorgepb96%2Fnodus-for-zotero%2Fdownload-stats%2Fgithub-release-downloads.json&amp;query=%24.total&amp;label=Downloads&amp;style=for-the-badge&amp;color=374151"></a>
+  <a href="https://github.com/jorgepb96/nodus-for-zotero/releases"><img alt="Total Nodus for Zotero downloads" src="https://raw.githubusercontent.com/jorgepb96/nodus-for-zotero/download-stats/badges/downloads.svg"></a>
 </p>
 <p align="center">
   <a href="https://github.com/jorgepb96/nodus-for-zotero/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/jorgepb96/nodus-for-zotero?label=release&amp;color=cc2936"></a>
@@ -20,6 +20,10 @@ Nodus for Zotero is a free, open-source plugin that turns Zotero into a full res
 It works on its own: bring your own API key or a model on your computer, and you're set. If you also use [Nodus Research](https://github.com/jorgepb96/nodus), the plugin can link to it and share its models, voices and library. The interface is available in English and Spanish.
 
 ## Install
+
+| | Platform | Latest installer | Total downloads | Latest version downloads |
+| :---: | --- | --- | ---: | ---: |
+| <img alt="Zotero" src="docs/badges/platform-zotero.png" width="36" height="28" align="absmiddle"> | Zotero 9, 10 and 11 | [Download XPI](https://github.com/jorgepb96/nodus-for-zotero/releases/latest/download/nodus-zotero.xpi) | <img alt="Total downloads of Nodus for Zotero" src="https://raw.githubusercontent.com/jorgepb96/nodus-for-zotero/download-stats/badges/total.svg"> | <img alt="Downloads of Nodus for Zotero in the latest version" src="https://raw.githubusercontent.com/jorgepb96/nodus-for-zotero/download-stats/badges/total-latest.svg"> |
 
 1. Download [`nodus-zotero.xpi`](https://github.com/jorgepb96/nodus-for-zotero/releases/latest/download/nodus-zotero.xpi).
 2. In Zotero 9, 10 or 11, open **Tools › Plugins**.
