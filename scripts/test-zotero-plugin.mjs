@@ -3166,7 +3166,7 @@ test('listen balloon: transport, status, options and keyboard in the reader', ()
     assert.match(js, /function readerClickDocs\(reader\)[\s\S]{0,500}ir\._primaryView, ir\._secondaryView[\s\S]{0,300}Zotero\.getMainWindow\(\)\.document/, 'clicks on the PDF views and the Zotero window count as outside');
     assert.match(js, /if \(menu && !menu\.hidden && !\(inside && pick\.contains\(t\)\)\) \{\s*menu\.hidden = true;/, 'a click outside an open dropdown closes it');
     assert.match(js, /if \(!inside && !onButton\) closeReaderPanel\(reader\);/, 'a click outside the balloon closes it');
-    assert.match(js, /if \(panel\) \{ if \(panel\._unlisten\) panel\._unlisten\(\); panel\.remove\(\); \}/, 'closing removes every listener');
+    assert.match(js, /if \(panel\) \{ try \{ if \(panel\._unlisten\) panel\._unlisten\(\); \} catch \(e\) \{\} panel\.remove\(\); \}/, 'closing removes every listener');
   }
   const js = readSource('zotero-plugin/content/sidebar.js');
   const boot = readSource('zotero-plugin/bootstrap.js');
@@ -7598,12 +7598,36 @@ test('chat: highlighting an answer that is being read aloud keeps the reading fo
 test('listen bar: never left on screen with dead buttons when its sidebar goes away', () => {
   const js = readSource('zotero-plugin/content/sidebar.js');
   // Each sidebar marks the bars it builds...
-  assert.match(js, /const LISTEN_BAR_OWNER = Math\.random\(\)\.toString\(36\)\.slice\(2\) \+ Date\.now\(\)\.toString\(36\);/);
+  assert.match(js, /const NODUS_OWNER = Math\.random\(\)\.toString\(36\)\.slice\(2\) \+ Date\.now\(\)\.toString\(36\);\nconst LISTEN_BAR_OWNER = NODUS_OWNER;/);
   assert.match(js, /bar\.id = "nodus-lb"; bar\.dataset\.owner = LISTEN_BAR_OWNER;/);
   // ...removes them (and the balloon) when it unloads...
   assert.match(js, /function removeAllListenBars\(\) \{[\s\S]{0,300}removeListenBar\(r\);[\s\S]{0,200}closeReaderPanel\(r\);/);
   assert.match(js, /window\.addEventListener\("unload", removeAllListenBars, \{ once: true \}\);/);
   // ...replaces a bar another sidebar left behind, and never drives one it does not own.
-  assert.match(js, /if \(bar && bar\.dataset\.owner !== LISTEN_BAR_OWNER\) \{ closeListenBarColors\(doc\); bar\.remove\(\); bar = null; \}/);
+  assert.match(js, /if \(bar && bar\.dataset\.owner !== LISTEN_BAR_OWNER\) continue; \/\/ another live sidebar's bar/);
   assert.match(js, /if \(!bar \|\| bar\.dataset\.owner !== LISTEN_BAR_OWNER\) return;\n {2}const play = doc\.getElementById\("nodus-lb-play"\);/);
+});
+
+test('reader overlays: everything a sidebar puts in a reader goes with it, and leftovers of a gone sidebar are cleared', () => {
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  // Sidebars register while they live; a window that is closed or dead no longer counts.
+  assert.match(js, /const NODUS_OWNERS = \(\(\) => \{ try \{ return Zotero\.__nodusSidebarOwners \|\| \(Zotero\.__nodusSidebarOwners = new Map\(\)\); \}/);
+  assert.match(js, /function nodusOwnerAlive\(id\) \{[\s\S]{0,200}try \{ return !!w && !w\.closed && !!w\.document; \} catch \(e\) \{ return false; \}/);
+  // What it puts in a reader is marked: the bar, the balloon, the documents it reads in.
+  assert.match(js, /bar\.id = "nodus-lb"; bar\.dataset\.owner = LISTEN_BAR_OWNER;/);
+  assert.match(js, /panel\.id = "nodus-rp"; panel\.dataset\.owner = NODUS_OWNER;/);
+  assert.match(js, /paperSession = session;\n {2}markReaderDoc\(session\.doc\); markReaderDoc\(readerPanelDoc\(reader\)\);/);
+  // On unload: readings stop, its bars, balloons, highlights and notices go, it deregisters.
+  const unload = js.slice(js.indexOf('function removeAllListenBars('), js.indexOf('window.addEventListener("unload", removeAllListenBars'));
+  for (const piece of ['stopPaperReading();', 'stopAnswerReading();', 'removeListenBar(r);', 'closeReaderPanel(r);', 'NPR.clearAll(d); NDR.clear({ doc: d });', 'NODUS_OWNERS.delete(NODUS_OWNER);']) assert.ok(unload.includes(piece), piece);
+  // Leftovers of a gone sidebar (or an older version) are cleared; a live one's are kept.
+  const sweep = js.slice(js.indexOf('function sweepReaderLeftovers('), js.indexOf('function removeListenBar('));
+  assert.match(sweep, /if \(rp && !nodusOwnerAlive\(rp\.dataset\.owner\)\) closeReaderPanel\(reader\);/);
+  assert.match(sweep, /if \(bar && !nodusOwnerAlive\(bar\.dataset\.owner\)\)/);
+  assert.match(sweep, /if \(paperSessionFor\(reader\)\) return;/);
+  assert.match(sweep, /if \(nodusOwnerAlive\(id\)\) continue;/);
+  assert.match(js, /try \{ sweepReaderLeftovers\(r\); \} catch \(e\) \{\}/);
+  // A balloon whose owner is gone cannot stop its own removal, and the toolbar opens a fresh one.
+  assert.match(js, /if \(panel\) \{ try \{ if \(panel\._unlisten\) panel\._unlisten\(\); \} catch \(e\) \{\} panel\.remove\(\); \}/);
+  assert.match(js, /if \(open\) \{ const leftover = !nodusOwnerAlive\(open\.dataset\.owner\); closeReaderPanel\(reader\); if \(!leftover\) return; \}/);
 });
