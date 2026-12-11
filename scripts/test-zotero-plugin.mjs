@@ -7530,3 +7530,35 @@ test('notepad: the scope switch, search and list line up with the document card 
   assert.match(js, /frame\.addEventListener\("load", syncNotepadInsets\);/);
   assert.match(js, /watch\.observe\(root\); const card = \$\("#nd-notepad-doc"\); if \(card\) watch\.observe\(card\);/, 'follows resizes of the sidebar and the card');
 });
+
+test('listen: an optional floating bar over the document, draggable, one colour that opens the rest, × until the next reading', () => {
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  const html = readSource('zotero-plugin/content/sidebar.html');
+  // The option sits in the highlight block of the Listen tab, off by default.
+  assert.match(html, /id="nd-lp-resume"[^\n]*\n\s*<div class="nd-lp-floatbar">\s*<label class="nd-check" for="nd-lp-floatbar"><input type="checkbox" id="nd-lp-floatbar" \/>/);
+  assert.match(js, /function listenBarEnabled\(\) \{ try \{ return Zotero\.Prefs\.get\("nodus\.listenBar"\) === true; \}/, 'only an explicit yes turns it on');
+  // One row, sections split by rules: grip | transport + stop | highlight, underline, colour | undo, redo | locate, resume.
+  const build = js.slice(js.indexOf('function buildListenBar('), js.indexOf('function placeOpenListenBars('));
+  const order = ['nodus-lb-grip', 'nodus-lb-prev-para', 'nodus-lb-prev-sent', 'nodus-lb-play', 'nodus-lb-next-sent', 'nodus-lb-next-para', 'nodus-lb-stop', 'nodus-lb-mark', 'nodus-lb-underline', 'nodus-lb-dot', 'nodus-lb-undo', 'nodus-lb-redo', 'nodus-lb-locate', 'nodus-lb-resume', 'nodus-lb-close'];
+  const at = order.map((id) => build.indexOf('"' + id + '"'));
+  assert.ok(at.every((i) => i > 0) && at.every((i, n) => !n || i > at[n - 1]), 'controls in order: ' + at);
+  assert.equal((build.match(/sep\(\);/g) || []).length, 4, 'four rules between five sections');
+  assert.match(build, /markCurrentSentence\(reader, "underline"\)/);
+  assert.match(build, /stopPaperReading\(reader\)/);
+  // Colour: one dot; a click opens the eight in a small balloon, a pick closes it.
+  assert.match(js, /function openListenBarColors\(bar\) \{[\s\S]{0,400}renderMarkColors\(pop\);/);
+  assert.match(js, /pop\.addEventListener\("click", \(e\) => \{ if \(e\.target\.closest\("\.nd-swatch"\)\) setTimeout\(\(\) => closeListenBarColors\(doc\), 0\); \}, true\);/);
+  // Bottom centre of the document view by default; dragged places are kept; double-click resets.
+  assert.match(js, /else \{ const a = listenBarArea\(doc\); left = a\.left \+ \(a\.width - w\) \/ 2; top = a\.bottom - h - 22; \}/);
+  assert.match(build, /Zotero\.Prefs\.set\("nodus\.listenBarPos", JSON\.stringify\(\{ x: \(r\.left \+ r\.width \/ 2\) \/ win\.innerWidth, y: r\.top \/ win\.innerHeight \}\)\)/);
+  assert.match(build, /grip\.addEventListener\("dblclick"/);
+  // × hides it in that reader; the option stays on and the next reading brings it back.
+  assert.match(build, /listenBarDismissed\.add\(readerKeyOf\(reader\)\); removeListenBar\(reader\);/);
+  assert.match(js, /if \(active && was === false && listenBarDismissed\.delete\(key\) && listenBarEnabled\(\)/);
+  // It follows the same state as the tab and the balloon, and the accent colour.
+  assert.match(js, /refreshReaderBalloon\(r\); \} catch \(e\) \{[^\n]*\} \}\n {2}refreshListenBars\(\);/);
+  assert.match(js, /const lb = d\.getElementById\("nodus-lb-style"\); if \(lb\) lb\.textContent = listenBarCss\(hex\);/);
+  for (const key of ['lb.toggle', 'lb.hint', 'lb.title', 'lb.drag', 'lb.close']) {
+    assert.equal((js.match(new RegExp(`"${key.replace('.', '\\.')}": "`, 'g')) || []).length, 2, key + ' in English and Spanish');
+  }
+});
