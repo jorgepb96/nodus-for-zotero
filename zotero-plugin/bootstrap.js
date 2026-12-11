@@ -25,6 +25,7 @@ const CANVAS_BTN_CLASS = "nodus-canvas-btn";
 // OCR Center button: one per library view (the reader has the sidebar's OCR section).
 const OCR_BTN_CLASS = "nodus-ocr-btn";
 const READER_CANVAS_ID = "nodus-canvas-btn";
+const READER_REVEAL_ID = "nodus-reveal-btn";
 const READ_ICON =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/>' +
@@ -829,15 +830,84 @@ function makeReaderGroup(doc, reader) {
   if (Nodus.translation && [reader?.type, reader?._type].some((type) => type === "pdf" || type === "epub")) group.append(makeReaderTranslateButton(doc, reader));
   if (Nodus.canvas) group.append(makeReaderCanvasButton(doc, reader));
   try { Nodus.citationsReader?.attach(reader, doc, group); } catch (e) { Zotero.logError(e); }
+  group.append(makeReaderRevealButton(doc, reader));
+  // Right-click on a tool: hide it (it waits under "⋯", as Settings → Reader buttons does).
+  group.addEventListener("contextmenu", (event) => {
+    const btn = event.target && event.target.closest && event.target.closest("button");
+    const id = btn && readerToolId(btn.id);
+    if (!id || !group.contains(btn)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openReaderToolMenu(doc, reader, event.clientX, event.clientY, [{ label: readerString("hide"), run: () => setReaderToolHidden(id, true) }]);
+  });
   layoutReaderGroup(doc, group, reader);
   return group;
+}
+// ------------------------------------------ reader toolbar: show the file
+// Opens the folder that holds the reader's file, with the file selected (Finder,
+// File Explorer, or the file manager on Linux).
+function readerString(key) {
+  let es = false;
+  try { es = Zotero.Prefs.get("nodus.lang") === "es"; } catch (e) {}
+  const mac = !!Zotero.isMac, win = !!Zotero.isWin;
+  const strings = {
+    reveal: es ? (mac ? "Mostrar en Finder" : win ? "Mostrar en el Explorador de archivos" : "Mostrar en la carpeta") : (mac ? "Show in Finder" : win ? "Show in File Explorer" : "Show in folder"),
+    noFile: es ? "Este documento no tiene un archivo en este ordenador." : "This document has no file on this computer.",
+    hide: es ? "Ocultar" : "Hide",
+    show: es ? "Mostrar en la barra" : "Show in the toolbar",
+  };
+  return strings[key] || key;
+}
+async function revealReaderFile(reader) {
+  let path = null;
+  try {
+    const item = reader && reader.itemID ? Zotero.Items.get(reader.itemID) : null;
+    if (item && item.isFileAttachment && item.isFileAttachment()) path = await item.getFilePathAsync();
+  } catch (e) {}
+  if (!path) {
+    try { Services.prompt.alert(null, "Nodus", readerString("noFile")); } catch (e) {}
+    return;
+  }
+  try { Zotero.File.reveal(path); } catch (e) {
+    try { Zotero.launchFile(PathUtils.parent(path)); } catch (x) { Zotero.logError(x); }
+  }
+}
+function makeReaderRevealButton(doc, reader) {
+  const btn = doc.createElement("button");
+  btn.id = READER_REVEAL_ID;
+  btn.className = "toolbar-button";
+  btn.type = "button";
+  btn.tabIndex = -1;
+  btn.style.display = "inline-flex";
+  btn.style.alignItems = "center";
+  btn.style.justifyContent = "center";
+  btn.style.color = accentText(doc.defaultView);
+  btn.title = readerString("reveal");
+  btn.setAttribute("aria-label", btn.title);
+  btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>';
+  btn.addEventListener("click", () => { revealReaderFile(reader).catch((e) => Zotero.logError(e)); });
+  return btn;
+}
+// The tool a toolbar button belongs to ("listen", "reveal"…), or null for the Nodus
+// mark, "⋯" and anything else.
+function readerToolId(buttonId) {
+  for (const [id, btnId] of Object.entries(READER_TOOLS)) if (btnId === buttonId) return id;
+  return null;
+}
+// Hide a tool from the bar or bring it back, in the pref Settings → Reader buttons edits;
+// the pref observer lays out every open reader again.
+function setReaderToolHidden(id, hide) {
+  const { order, hidden } = readerToolbarLayout();
+  const next = hide ? (hidden.includes(id) ? hidden : hidden.concat(id)) : hidden.filter((x) => x !== id);
+  try { Zotero.Prefs.set("nodus.readerToolbar", JSON.stringify({ order, hidden: next })); } catch (e) { Zotero.logError(e); }
 }
 // ------------------------------------------ reader toolbar: order, hidden, More
 // Settings → General → Reader buttons chooses the order of the tools beside the Nodus
 // mark and which ones wait under "⋯". The mark itself is always first and always shown.
-const READER_TOOLS = { listen: READ_BTN_ID, bookmarks: "nodus-bookmarks-btn", translate: READER_TRANSLATE_ID, canvas: READER_CANVAS_ID, citations: "nodus-citations-btn" };
+const READER_TOOLS = { listen: READ_BTN_ID, bookmarks: "nodus-bookmarks-btn", translate: READER_TRANSLATE_ID, canvas: READER_CANVAS_ID, citations: "nodus-citations-btn", reveal: READER_REVEAL_ID };
 const READER_MORE_ID = "nodus-reader-more";
 const READER_MORE_MENU_ID = "nodus-reader-more-menu";
+const READER_TOOL_MENU_ID = "nodus-reader-tool-menu";
 const READER_OVERFLOW_ID = "nodus-reader-overflow";
 function readerToolbarLayout() {
   let v = {};
@@ -849,17 +919,17 @@ function readerToolbarLayout() {
   return { order, hidden };
 }
 const READER_MORE_CSS = `
-#${READER_MORE_MENU_ID} { --bg: #fff; --fg: #1f2430; --border: rgba(0,0,0,.12); --hover: rgba(0,0,0,.06);
+.nodus-reader-menu { --bg: #fff; --fg: #1f2430; --border: rgba(0,0,0,.12); --hover: rgba(0,0,0,.06);
   position: fixed; z-index: 10001; min-width: 190px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 4px;
   border: 1px solid var(--border); border-radius: 9px; background: var(--bg); color: var(--fg);
   box-shadow: 0 8px 24px rgba(0,0,0,.2); font: 13px/1.3 -apple-system, "Segoe UI", system-ui, sans-serif;
   display: flex; flex-direction: column; gap: 1px; }
-@media (prefers-color-scheme: dark) { #${READER_MORE_MENU_ID} { --bg: #1c1c22; --fg: #e7e6ee; --border: rgba(255,255,255,.14); --hover: rgba(255,255,255,.08); } }
-#${READER_MORE_MENU_ID} button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 6px 9px; border: 0; border-radius: 6px;
+@media (prefers-color-scheme: dark) { .nodus-reader-menu { --bg: #1c1c22; --fg: #e7e6ee; --border: rgba(255,255,255,.14); --hover: rgba(255,255,255,.08); } }
+.nodus-reader-menu button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 6px 9px; border: 0; border-radius: 6px;
   background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; white-space: nowrap; }
-#${READER_MORE_MENU_ID} button:hover, #${READER_MORE_MENU_ID} button:focus-visible { background: var(--hover); outline: none; }
-#${READER_MORE_MENU_ID} .nodus-more-ico { flex: 0 0 18px; display: inline-flex; align-items: center; justify-content: center; }
-#${READER_MORE_MENU_ID} .nodus-more-ico svg { width: 16px; height: 16px; }
+.nodus-reader-menu button:hover, .nodus-reader-menu button:focus-visible { background: var(--hover); outline: none; }
+.nodus-reader-menu .nodus-more-ico { flex: 0 0 18px; display: inline-flex; align-items: center; justify-content: center; }
+.nodus-reader-menu .nodus-more-ico svg { width: 16px; height: 16px; }
 `;
 function readerMoreLabel() {
   let es = false;
@@ -884,14 +954,10 @@ function openReaderMoreMenu(doc, reader) {
   if (doc.getElementById(READER_MORE_MENU_ID)) { closeReaderMoreMenu(doc, true); return; }
   const tools = Array.from(overflow.children).filter((btn) => !btn.hidden);
   if (!tools.length) return;
-  if (!doc.getElementById(READER_MORE_MENU_ID + "-style")) {
-    const style = doc.createElement("style");
-    style.id = READER_MORE_MENU_ID + "-style";
-    style.textContent = READER_MORE_CSS;
-    (doc.head || doc.documentElement).appendChild(style);
-  }
+  ensureReaderMenuStyle(doc);
   const menu = doc.createElement("div");
   menu.id = READER_MORE_MENU_ID;
+  menu.className = "nodus-reader-menu";
   menu.setAttribute("role", "menu");
   menu.setAttribute("aria-label", readerMoreLabel());
   const accent = accentText(doc.defaultView);
@@ -908,6 +974,14 @@ function openReaderMoreMenu(doc, reader) {
     name.textContent = tool.getAttribute("aria-label") || tool.title || tool.id;
     row.append(icon, name);
     row.addEventListener("click", () => { closeReaderMoreMenu(doc, false); tool.click(); });
+    // Right-click: put the tool back in the bar.
+    const id = readerToolId(tool.id);
+    if (id) row.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      closeReaderMoreMenu(doc, false);
+      openReaderToolMenu(doc, reader, event.clientX, event.clientY, [{ label: readerString("show"), run: () => setReaderToolHidden(id, false) }]);
+    });
     menu.appendChild(row);
   }
   doc.body.appendChild(menu);
@@ -938,6 +1012,51 @@ function openReaderMoreMenu(doc, reader) {
   for (const d of docs) { try { d.addEventListener("mousedown", outside, true); } catch (e) {} }
   menu._unlisten = () => { for (const d of docs) { try { d.removeEventListener("mousedown", outside, true); } catch (e) {} } };
   try { items()[0].focus(); } catch (e) {}
+}
+function ensureReaderMenuStyle(doc) {
+  if (doc.getElementById(READER_MORE_MENU_ID + "-style")) return;
+  const style = doc.createElement("style");
+  style.id = READER_MORE_MENU_ID + "-style";
+  style.textContent = READER_MORE_CSS;
+  (doc.head || doc.documentElement).appendChild(style);
+}
+function closeReaderToolMenu(doc) {
+  const menu = doc && doc.getElementById(READER_TOOL_MENU_ID);
+  if (!menu) return;
+  try { menu._unlisten && menu._unlisten(); } catch (e) {}
+  menu.remove();
+}
+// A small context menu at (x, y) with `rows` ({ label, run }), styled like "⋯"'s menu.
+function openReaderToolMenu(doc, reader, x, y, rows) {
+  closeReaderToolMenu(doc);
+  ensureReaderMenuStyle(doc);
+  const menu = doc.createElement("div");
+  menu.id = READER_TOOL_MENU_ID;
+  menu.className = "nodus-reader-menu";
+  menu.setAttribute("role", "menu");
+  for (const { label, run } of rows) {
+    const row = doc.createElement("button");
+    row.type = "button";
+    row.setAttribute("role", "menuitem");
+    row.textContent = label;
+    row.addEventListener("click", () => { closeReaderToolMenu(doc); try { run(); } catch (e) { Zotero.logError(e); } });
+    menu.appendChild(row);
+  }
+  doc.body.appendChild(menu);
+  const win = doc.defaultView;
+  menu.style.left = Math.round(Math.max(8, Math.min(x, win.innerWidth - menu.offsetWidth - 8))) + "px";
+  menu.style.top = Math.round(Math.max(8, Math.min(y, win.innerHeight - menu.offsetHeight - 8))) + "px";
+  const outside = (event) => { if (!menu.contains(event.target)) closeReaderToolMenu(doc); };
+  const key = (event) => { if (event.key === "Escape") { event.preventDefault(); closeReaderToolMenu(doc); } };
+  const docs = new Set([doc]);
+  try { if (reader && reader._window) docs.add(reader._window.document); } catch (e) {}
+  for (const d of docs) { try { d.addEventListener("mousedown", outside, true); } catch (e) {} }
+  doc.addEventListener("keydown", key, true);
+  menu._unlisten = () => {
+    for (const d of docs) { try { d.removeEventListener("mousedown", outside, true); } catch (e) {} }
+    doc.removeEventListener("keydown", key, true);
+  };
+  try { menu.querySelector("button").focus(); } catch (e) {}
 }
 function makeReaderMoreButton(doc, reader) {
   const btn = doc.createElement("button");

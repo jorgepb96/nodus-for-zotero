@@ -556,11 +556,12 @@
   }
   // A real Zotero highlight on the sentence, built by the view itself.
   // Returns the created annotation keys, so the caller can undo or redo it.
-  function mark(session, idx, color) {
+  // type: "highlight" (default) or "underline".
+  function mark(session, idx, color, type) {
     const { doc, plan, pv, ir } = session;
     const s = plan.sentences[idx]; if (!s) return [];
     try {
-      const annotation = pv.getAnnotationFromRange(makeRange(doc, s), "highlight", color);
+      const annotation = pv.getAnnotationFromRange(makeRange(doc, s), type === "underline" ? "underline" : "highlight", color);
       if (!annotation) return [];
       const Cu = Components.utils, g = Cu.getGlobalForObject(ir._annotationManager);
       const saved = ir._annotationManager.addAnnotation(Cu.cloneInto(JSON.parse(JSON.stringify(annotation)), g));

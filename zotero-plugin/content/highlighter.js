@@ -355,7 +355,8 @@
 
   // Create real highlight annotations for char spans [{pageIndex,start,end}] of
   // already-loaded pages (the listen balloon's "highlight this sentence").
-  function annotateSpans(reader, pages, spans, text, color) {
+  // type: Zotero's annotation type, "highlight" (default) or "underline" (same rects).
+  function annotateSpans(reader, pages, spans, text, color, type) {
     const rp = getReaderPdf(reader);
     if (!rp) return [];
     const Cu = Components.utils;
@@ -367,7 +368,7 @@
       if (!page || !page.chars) continue;
       const rects = rangeRects(page.chars, sp.start, sp.end);
       if (!rects.length) continue;
-      const annotation = { type: "highlight", color: color || DEFAULT_COLORS.medium, sortIndex: sortIndexStr(sp.pageIndex, page.viewBox, rects[0][3], sp.start), pageLabel: String(sp.pageIndex + 1), position: { pageIndex: sp.pageIndex, rects }, text: String(text || "").slice(0, 500), tags: [], comment: "" };
+      const annotation = { type: type === "underline" ? "underline" : "highlight", color: color || DEFAULT_COLORS.medium, sortIndex: sortIndexStr(sp.pageIndex, page.viewBox, rects[0][3], sp.start), pageLabel: String(sp.pageIndex + 1), position: { pageIndex: sp.pageIndex, rects }, text: String(text || "").slice(0, 500), tags: [], comment: "" };
       try { const r = am.addAnnotation(Cu.cloneInto(annotation, g)); keys.push(r ? (r.id || r.key) : null); } catch (e) {}
     }
     return keys;

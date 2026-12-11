@@ -151,7 +151,7 @@ const I18N = {
     "source.label": "Sources", "source.title": "Choose exactly which Zotero sources chat may use",
     "source.current": "Current document", "source.selection": "Selected items", "source.collection": "Current collection + subcollections", "source.library": "Indexed library",
     "mini.title": "Reading the answer", "mini.sentence": "Sentence {n} of {total}", "mini.stop": "Stop and close",
-    "rp.markShort": "Highlight this sentence", "rp.locate": "Scroll the document back to the sentence being read", "rp.locateShort": "Go to current position", "rp.markColor": "Highlight colour",
+    "rp.markShort": "Highlight", "rp.underlineShort": "Underline", "rp.underline": "Underline this sentence in the PDF", "rp.underlined": "Sentence underlined.", "doc.revealMac": "Show in Finder", "doc.revealWin": "Show in File Explorer", "doc.revealLinux": "Show in folder", "doc.noFile": "This document has no file on this computer.", "rtb.reveal": "Show the file", "rp.locate": "Scroll the document back to the sentence being read", "rp.locateShort": "Go to current position", "rp.markColor": "Highlight and underline colour",
     "color.yellow": "Yellow", "color.red": "Red", "color.green": "Green", "color.blue": "Blue", "color.purple": "Purple", "color.magenta": "Magenta", "color.orange": "Orange", "color.gray": "Grey",
     "lv.title": "Local voice models", "lv.desc": "Download and manage voices that run on this computer, without Nodus Research.",
     "lv.name.kokoro-82m-int8": "Kokoro 82M · int8", "lv.name.phonon-31m-en": "Phonon S · 31M · English", "lv.name.phonon-40m-es": "Phonon · 40M · Spanish", "lv.name.pocket-tts-6l": "Pocket TTS · multilingual · 6 layers", "lv.engineLocal": "Standalone mode: answers and documents are read with the models below, on this computer. Nodus Research is not needed.", "lv.engineNodus": "Linked mode: voices come from Nodus Research, which must be open. The models below are used in Standalone mode.",
@@ -514,7 +514,7 @@ const I18N = {
     "source.label": "Fuentes", "source.title": "Elige exactamente qué fuentes de Zotero puede usar el chat",
     "source.current": "Documento actual", "source.selection": "Ítems seleccionados", "source.collection": "Colección actual + subcolecciones", "source.library": "Biblioteca indexada",
     "mini.title": "Leyendo la respuesta", "mini.sentence": "Frase {n} de {total}", "mini.stop": "Detener y cerrar",
-    "rp.markShort": "Subrayar esta frase", "rp.locate": "Volver en el documento a la frase que se está leyendo", "rp.locateShort": "Ir al punto actual", "rp.markColor": "Color del subrayado",
+    "rp.markShort": "Resaltar", "rp.underlineShort": "Subrayar", "rp.underline": "Subrayar esta frase en el PDF", "rp.underlined": "Frase subrayada.", "doc.revealMac": "Mostrar en Finder", "doc.revealWin": "Mostrar en el Explorador de archivos", "doc.revealLinux": "Mostrar en la carpeta", "doc.noFile": "Este documento no tiene un archivo en este ordenador.", "rtb.reveal": "Mostrar el archivo", "rp.locate": "Volver en el documento a la frase que se está leyendo", "rp.locateShort": "Ir al punto actual", "rp.markColor": "Color del resaltado y el subrayado",
     "color.yellow": "Amarillo", "color.red": "Rojo", "color.green": "Verde", "color.blue": "Azul", "color.purple": "Morado", "color.magenta": "Magenta", "color.orange": "Naranja", "color.gray": "Gris",
     "lv.title": "Modelos de voz locales", "lv.desc": "Descarga y gestiona voces que funcionan en este ordenador, sin Nodus Research.",
     "lv.name.kokoro-82m-int8": "Kokoro 82M · int8", "lv.name.phonon-31m-en": "Phonon S · 31M · inglés", "lv.name.phonon-40m-es": "Phonon · 40M · español", "lv.name.pocket-tts-6l": "Pocket TTS · multilingüe · 6 capas", "lv.engineLocal": "Modo autónomo: las respuestas y los documentos se leen con los modelos de abajo, en este ordenador. No hace falta Nodus Research.", "lv.engineNodus": "Modo vinculado: las voces vienen de Nodus Research, que debe estar abierto. Los modelos de abajo se usan en modo autónomo.",
@@ -592,7 +592,7 @@ const I18N = {
     "voice.hlTitle": "Resaltado al leer un artículo", "voice.hlAuto": "Automático (según el tema del lector)", "voice.hlCustom": "Color personalizado", "voice.hlPick": "Elige el color",
     "voice.hlHint": "La frase que se lee se marca en este color y su párrafo en un tono más suave.",
     "rp.prevPara": "Párrafo anterior (Mayús+←)", "rp.prevSent": "Frase anterior (←)", "rp.nextSent": "Frase siguiente (→)", "rp.nextPara": "Párrafo siguiente (Mayús+→)",
-    "rp.mark": "Subrayar esta frase en el PDF", "rp.marked": "Frase subrayada.", "rp.markUndo": "Deshacer", "rp.markRedo": "Rehacer", "rp.options": "Opciones", "rp.keys": "Espacio reproduce o pausa. ← → cambian de frase y Mayús+← → de párrafo.",
+    "rp.mark": "Resaltar esta frase en el PDF", "rp.marked": "Frase resaltada.", "rp.markUndo": "Deshacer", "rp.markRedo": "Rehacer", "rp.options": "Opciones", "rp.keys": "Espacio reproduce o pausa. ← → cambian de frase y Mayús+← → de párrafo.",
     "rp.title": "Modo escucha", "rp.close": "Cerrar", "rp.play": "Leer desde esta página", "rp.pause": "Pausa", "rp.resume": "Continuar", "rp.stop": "Detener",
     "rp.remember": "Recordar dónde pausé", "rp.rememberHint": "Al pausar se guarda un marcapáginas en la frase actual. Para volver a ella, pulsa Reanudar desde la última pausa.", "rp.resumeLast": "Reanudar desde la última pausa", "rp.finished": "Lectura terminada. Pulsa reproducir para leer desde la página actual.",
     "rp.ready": "Pulsa reproducir para leer desde la página {page}.", "rp.preparing": "Preparando el texto del documento…", "rp.generating": "Generando el audio…",
@@ -1270,7 +1270,44 @@ function syncDocCard(cardId, titleId, item, emptyText) {
   if (host && host.dataset.key !== key) {
     host.dataset.key = key; host.innerHTML = ""; host.hidden = !item;
     if (item) host.appendChild(itemTypeButton(item));
-  }  syncOcrOffersSoon();
+  }
+  // Show in Finder (File Explorer, the folder on Linux), at the right of the card.
+  const head = card.querySelector(".nd-item-head");
+  let reveal = card.querySelector(".nd-doc-reveal");
+  if (head && !reveal) {
+    reveal = el("button", "nd-doc-reveal"); reveal.type = "button";
+    reveal.innerHTML = ico("folder", 15);
+    reveal.addEventListener("click", (e) => { e.stopPropagation(); revealItemFile(card._ndDocItem).catch(() => showToast(t("doc.noFile"))); });
+    head.appendChild(reveal);
+  }
+  if (reveal) { reveal.hidden = !item; reveal.title = revealLabel(); reveal.setAttribute("aria-label", reveal.title); }
+  syncOcrOffersSoon();
+}
+// "Show in Finder" on macOS, "Show in File Explorer" on Windows, "Show in folder" on Linux.
+function revealLabel() {
+  let key = "doc.revealLinux";
+  try { key = Zotero.isMac ? "doc.revealMac" : Zotero.isWin ? "doc.revealWin" : "doc.revealLinux"; } catch (e) {}
+  return t(key);
+}
+// Opens the folder that holds the document's file, with the file selected. For a
+// parent item: the attachment open in the reader if it is one of its own, else its
+// best attachment.
+async function revealItemFile(item) {
+  if (!item) return;
+  let att = null;
+  try {
+    const reader = activeReader();
+    const open = reader && reader.itemID ? Zotero.Items.get(reader.itemID) : null;
+    if (open && (open.id === item.id || open.parentItemID === item.id)) att = open;
+    else if (item.isAttachment && item.isAttachment()) att = item;
+    else if (item.getBestAttachment) att = await item.getBestAttachment();
+  } catch (e) {}
+  let path = null;
+  try { if (att && att.isFileAttachment && att.isFileAttachment()) path = await att.getFilePathAsync(); } catch (e) {}
+  if (!path) { showToast(t("doc.noFile")); return; }
+  try { Zotero.File.reveal(path); } catch (e) {
+    try { Zotero.launchFile(PathUtils.parent(path)); } catch (x) { showToast(t("doc.noFile")); }
+  }
 }
 function wireDocCard(id) {
   const card = $(id); if (!card) return;
@@ -2067,13 +2104,14 @@ function syncReadingMarkButton() {
   const button = $("#nd-reading-mark-read");
   if (!button) return;
   const item = readerDocumentItem();
+  syncDocCard("#nd-reading-doc", "#nd-reading-doc-title", item, t("pt.noDocShort"));
   const reference = item && RM && RM.enabled ? RM.reference(item, true) : null;
   let read = false;
   try { read = !!(reference && RM.getRecord(`${reference.libraryID}:${reference.key}`).status === "read"); } catch (e) {}
   button.disabled = !item || read;
   button.setAttribute("aria-pressed", String(read));
-  // "Leído" stays visibly marked (and is not dimmed by the disabled rule); an unread
-  // document shows "Leer" and the ordinary ghost style.
+  // A read document stays visibly marked (and is not dimmed by the disabled rule); an
+  // unread one shows the ordinary ghost style. Both say "Leído" in Spanish.
   const label = t(read ? "reading.markedRead" : "reading.markRead");
   button.title = item ? label + " · " + item.getDisplayTitle() : label;
   button.setAttribute("aria-label", button.title);
@@ -2149,6 +2187,8 @@ async function renderReadingTab() {
   const panel = $("#nd-panel-reading");
   if (!panel || panel.hidden) return;
   const generation = ++readingRenderID;
+  // The document card heads the tab like the others, the manager on or off.
+  syncDocCard("#nd-reading-doc", "#nd-reading-doc-title", readerDocumentItem(), t("pt.noDocShort"));
   const enabled = !!RM?.enabled;
   panel.classList.toggle("nd-reading-panel--inactive", !enabled);
   $("#nd-reading-state").hidden = enabled;
@@ -7241,7 +7281,7 @@ function listenState(reader) {
 }
 
 // ── Listen tab: the balloon's controls in the sidebar ──
-// Stacks of sentence highlights made with "Highlight this sentence" (see
+// Stacks of sentence highlights and underlines made with "Highlight" (see
 // markCurrentSentence): undo removes the latest, redo recreates it.
 const listenMarkUndo = [];
 const listenMarkRedo = [];
@@ -7274,6 +7314,7 @@ function refreshListenTab() {
   play.title = s.label; play.setAttribute("aria-label", s.label);
   $$(".nd-lp-tb").forEach((b) => { b.disabled = !s.canNavigate; });
   const mark = $("#nd-lp-mark"); if (mark) mark.disabled = !s.canMark;
+  const underline = $("#nd-lp-underline"); if (underline) underline.disabled = !s.canMark;
   const markUndo = $("#nd-lp-mark-undo"); if (markUndo) markUndo.disabled = !listenMarkUndo.length;
   const markRedo = $("#nd-lp-mark-redo"); if (markRedo) markRedo.disabled = !listenMarkRedo.length;
   const locate = $("#nd-lp-locate"); if (locate) locate.disabled = !s.canNavigate;
@@ -7300,6 +7341,7 @@ function wireListenTab() {
   });
   on("#nd-lp-stop", () => stopPaperReading(activeReader()));
   on("#nd-lp-mark", () => markCurrentSentence());
+  on("#nd-lp-underline", () => markCurrentSentence(undefined, "underline"));
   on("#nd-lp-mark-undo", () => undoListenMark());
   on("#nd-lp-mark-redo", () => redoListenMark());
   on("#nd-lp-locate", () => goToReadingPoint());
@@ -7368,9 +7410,9 @@ function goToReadingPoint(reader = activeReader()) {
   try { const tabs = Zotero.getMainWindow().Zotero_Tabs; if (s.reader && s.reader.tabID && tabs.selectedID !== s.reader.tabID) tabs.select(s.reader.tabID); } catch (e) {}
   revealReading(s, true);
 }
-// Undo / redo the sentence highlights made with "Highlight this sentence".
-// Each entry keeps what redo needs to recreate the highlight: the PDF path
-// re-annotates the same spans, the DOM path re-marks the same sentence.
+// Undo / redo the sentence highlights and underlines made with "Highlight" and
+// "Underline". Each entry keeps what redo needs to recreate the mark: the PDF path
+// re-annotates the same spans, the DOM path re-marks the same sentence, in its type.
 function pushListenMark(entry) {
   listenMarkUndo.push(entry);
   listenMarkRedo.length = 0;
@@ -7390,8 +7432,8 @@ function redoListenMark() {
   let keys = [];
   try {
     keys = entry.kind === "dom"
-      ? (NDR.mark(entry.session, entry.idx, entry.color) || [])
-      : NH.annotateSpans(entry.reader, entry.pages, entry.spans, entry.text, entry.color);
+      ? (NDR.mark(entry.session, entry.idx, entry.color, entry.type) || [])
+      : NH.annotateSpans(entry.reader, entry.pages, entry.spans, entry.text, entry.color, entry.type);
   } catch (e) {}
   if (keys && keys.length) {
     entry.keys = keys;
@@ -7400,18 +7442,20 @@ function redoListenMark() {
   }
   refreshListenTab();
 }
-function markCurrentSentence(reader = activeReader()) {
+// type: "highlight" (the default) or "underline", as Zotero's annotation types.
+function markCurrentSentence(reader = activeReader(), type = "highlight") {
   const s = paperSessionFor(reader);
   const cur = s && s.plan && s.plan.sentences[s.current];
   const color = NS.getMarkColor ? NS.getMarkColor() : "#ffd400";
+  const done = t(type === "underline" ? "rp.underlined" : "rp.marked");
   if (cur && s.kind === "dom") {
-    const keys = NDR.mark(s, s.current, color);
-    if (keys && keys.length) { pushListenMark({ kind: "dom", session: s, idx: s.current, color, reader: s.reader, keys }); NPR.readerNotice(s.reader, t("rp.marked")); }
+    const keys = NDR.mark(s, s.current, color, type);
+    if (keys && keys.length) { pushListenMark({ kind: "dom", type, session: s, idx: s.current, color, reader: s.reader, keys }); NPR.readerNotice(s.reader, done); }
     return;
   }
   if (!cur || !NH || !NH.annotateSpans) return;
-  const keys = NH.annotateSpans(s.reader, s.pages, cur.spans, cur.text, NS.getMarkColor ? NS.getMarkColor() : "#ffd400");
-  if (keys.length) { pushListenMark({ kind: "pdf", reader: s.reader, pages: s.pages, spans: cur.spans, text: cur.text, color, keys }); NPR.readerNotice(s.reader, t("rp.marked")); }
+  const keys = NH.annotateSpans(s.reader, s.pages, cur.spans, cur.text, color, type);
+  if (keys.length) { pushListenMark({ kind: "pdf", type, reader: s.reader, pages: s.pages, spans: cur.spans, text: cur.text, color, keys }); NPR.readerNotice(s.reader, done); }
 }
 // Colour swatches for "highlight this sentence" (Zotero's eight colours). Built in
 // the host's document: the Listen tab or the reader's balloon.
@@ -14286,7 +14330,7 @@ function moveTab(id, toIndex) {
 }
 // Settings → General → Reader buttons: the order of the tools in the reader's toolbar
 // and which ones wait under "⋯" (bootstrap.js lays the toolbar out from the same pref).
-const READER_TOOL_ICONS = { listen: "volume", bookmarks: "bookmark", translate: "languages", canvas: "canvas", citations: "citations" };
+const READER_TOOL_ICONS = { listen: "volume", bookmarks: "bookmark", translate: "languages", canvas: "canvas", citations: "citations", reveal: "folder" };
 function moveReaderTool(id, toIndex) {
   const { order } = NS.getReaderToolbar();
   const from = order.indexOf(id); if (from < 0) return;
@@ -14306,7 +14350,7 @@ function renderReaderToolbarSettings(focusId) {
   const clear = () => list.querySelectorAll(".nd-tabs-item").forEach((r) => r.classList.remove("nd-tabs-item--before", "nd-tabs-item--after"));
   order.forEach((id, index) => {
     const off = hidden.includes(id);
-    const name = t("rtb." + id);
+    const name = id === "reveal" ? revealLabel() : t("rtb." + id);
     const row = el("div", "nd-tabs-item" + (off ? " nd-tabs-item--hidden" : "")); row.setAttribute("role", "listitem"); row.tabIndex = 0;
     row.draggable = true; row.dataset.tool = id; row.setAttribute("aria-label", name + (off ? " · " + t("tabs.hiddenState") : ""));
     const grip = el("span", "nd-tabs-grip"); grip.innerHTML = ico("grip", 14); row.appendChild(grip);
@@ -14566,7 +14610,7 @@ function wire() {
   wirePodcast();
   wireConcepts();
   wireDocCard("#nd-lp-doc"); wireDocCard("#nd-pt-doc"); wireDocCard("#nd-qz-doc"); wireDocCard("#nd-notes-doc");
-  wireDocCard("#nd-notepad-doc"); wireDocCard("#nd-ocr-doc");
+  wireDocCard("#nd-notepad-doc"); wireDocCard("#nd-ocr-doc"); wireDocCard("#nd-reading-doc");
   wireOcr();
   wireOutline();
   wireQuiz();

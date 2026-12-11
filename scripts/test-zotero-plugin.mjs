@@ -3842,8 +3842,9 @@ test('listen: voices by model and languages, pause that always works, speed at o
   assert.match(js, /const f = \(v - 0\.5\) \/ 3\.5;/);
   assert.match(html, /<span data-v="1">1×<\/span>/);
   // Highlight block with Zotero's colours; stop alone in the status row.
-  assert.match(html, /<button id="nd-lp-stop"[^>]*><\/button>\s*<\/div>\s*<div class="nd-lp-markbox">\s*<button id="nd-lp-mark" class="nd-lp-markbtn"/);
-  assert.match(js, /NH\.annotateSpans\(s\.reader, s\.pages, cur\.spans, cur\.text, NS\.getMarkColor \? NS\.getMarkColor\(\) : "#ffd400"\)/);
+  assert.match(html, /<button id="nd-lp-stop"[^>]*><\/button>\s*<\/div>\s*<div class="nd-lp-markbox">\s*<div class="nd-lp-markhist">\s*<button id="nd-lp-mark" class="nd-lp-markbtn"/);
+  assert.match(js, /const color = NS\.getMarkColor \? NS\.getMarkColor\(\) : "#ffd400";/);
+  assert.match(js, /NH\.annotateSpans\(s\.reader, s\.pages, cur\.spans, cur\.text, color, type\)/);
   const store = readSource('zotero-plugin/content/store.js');
   assert.match(store, /ZOTERO_COLORS = \["#ffd400", "#ff6666", "#5fb236", "#2ea8e5", "#a28ae5", "#e56eee", "#f19837", "#aaaaaa"\]/);
   assert.match(store, /getMarkColor\(\) \{[^}]*: "#ffd400"; \}/, 'yellow by default');
@@ -4095,14 +4096,14 @@ test('reader toolbar: order and visibility from Settings; the Nodus mark stays f
   // One pref, normalised the same way on both sides.
   const prefs = new Map();
   const { NodusStore: NS } = loadModule('store.js', { ChromeUtils: { importESModule: () => ({ Zotero: { Prefs: { get: (k) => prefs.get(k), set: (k, v) => prefs.set(k, v) } } }) } });
-  assert.deepEqual([...NS.getReaderToolbar().order], ['listen', 'bookmarks', 'translate', 'canvas', 'citations']);
+  assert.deepEqual([...NS.getReaderToolbar().order], ['listen', 'bookmarks', 'translate', 'canvas', 'citations', 'reveal']);
   assert.deepEqual([...NS.getReaderToolbar().hidden], []);
   NS.setReaderToolbar({ order: ['canvas', 'nodus', 'listen', 'canvas'], hidden: ['bookmarks', 'nodus'] });
-  assert.deepEqual([...NS.getReaderToolbar().order], ['canvas', 'listen', 'bookmarks', 'translate', 'citations'], 'unknown ids out, missing tools appended');
+  assert.deepEqual([...NS.getReaderToolbar().order], ['canvas', 'listen', 'bookmarks', 'translate', 'citations', 'reveal'], 'unknown ids out, missing tools appended');
   assert.deepEqual([...NS.getReaderToolbar().hidden], ['bookmarks'], 'the Nodus mark can never be hidden');
   assert.ok(prefs.has('nodus.readerToolbar'));
   assert.match(boot, /Zotero\.Prefs\.get\("nodus\.readerToolbar"\)/);
-  assert.match(boot, /const READER_TOOLS = \{ listen: READ_BTN_ID, bookmarks: "nodus-bookmarks-btn", translate: READER_TRANSLATE_ID, canvas: READER_CANVAS_ID, citations: "nodus-citations-btn" \};/);
+  assert.match(boot, /const READER_TOOLS = \{ listen: READ_BTN_ID, bookmarks: "nodus-bookmarks-btn", translate: READER_TRANSLATE_ID, canvas: READER_CANVAS_ID, citations: "nodus-citations-btn", reveal: READER_REVEAL_ID \};/);
   assert.match(readSource('zotero-plugin/content/citations-reader.sys.mjs'), /const anchor = state\.button\.getClientRects\(\)\.length \? state\.button : doc\.getElementById\("nodus-reader-more"\) \|\| state\.button;/, 'Smart Citations hangs from ⋯ when hidden');
   assert.match(boot, /registerObserver\("nodus\.readerToolbar", relayoutReaderGroups\)/, 'open readers follow the setting at once');
   const layout = boot.slice(boot.indexOf('function layoutReaderGroup('), boot.indexOf('function relayoutReaderGroups('));
@@ -4119,9 +4120,45 @@ test('reader toolbar: order and visibility from Settings; the Nodus mark stays f
   assert.match(html, /<div id="nd-rtb-list" class="nd-tabs-list" role="list"><\/div>/);
   assert.match(js, /function renderTabSettings\(focusId\) \{\s*renderTabCount\(\);\s*renderReaderToolbarSettings\(\);/);
   assert.match(js, /el\("div", "nd-tabs-item nd-tabs-item--fixed"\)/);
-  for (const key of ['rtb.title', 'rtb.hint', 'rtb.nodus', 'rtb.listen', 'rtb.bookmarks', 'rtb.translate', 'rtb.canvas', 'rtb.fixed', 'rtb.citations']) {
+  for (const key of ['rtb.title', 'rtb.hint', 'rtb.nodus', 'rtb.listen', 'rtb.bookmarks', 'rtb.translate', 'rtb.canvas', 'rtb.fixed', 'rtb.citations', 'rtb.reveal']) {
     assert.equal((js.match(new RegExp(`"${key.replace('.', '\\.')}": "`, 'g')) || []).length, 2, key + ' in English and Spanish');
   }
+});
+
+test('reader toolbar: Show in Finder, and right-click Hide on every tool', () => {
+  const boot = readSource('zotero-plugin/bootstrap.js');
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  const css = readSource('zotero-plugin/content/sidebar.css');
+  // A tool of its own, in the same order/hidden pref, opening the reader's file in its folder.
+  assert.match(boot, /group\.append\(makeReaderRevealButton\(doc, reader\)\);/);
+  assert.match(boot, /async function revealReaderFile\(reader\) \{[\s\S]{0,260}item\.getFilePathAsync\(\)[\s\S]{0,260}Zotero\.File\.reveal\(path\)/);
+  assert.match(boot, /mac \? "Mostrar en Finder" : win \? "Mostrar en el Explorador de archivos" : "Mostrar en la carpeta"/, 'named after the system file manager');
+  assert.match(js, /reveal: "folder" \};/);
+  assert.match(js, /const name = id === "reveal" \? revealLabel\(\) : t\("rtb\." \+ id\);/);
+  // Right-click on a tool hides it (under ⋯), right-click on a ⋯ row brings it back.
+  assert.match(boot, /group\.addEventListener\("contextmenu", \(event\) => \{[\s\S]{0,200}readerToolId\(btn\.id\)[\s\S]{0,300}setReaderToolHidden\(id, true\)/);
+  assert.match(boot, /row\.addEventListener\("contextmenu"[\s\S]{0,260}setReaderToolHidden\(id, false\)/);
+  assert.match(boot, /Zotero\.Prefs\.set\("nodus\.readerToolbar", JSON\.stringify\(\{ order, hidden: next \}\)\)/, 'the same pref Settings edits');
+  const toolId = boot.slice(boot.indexOf('function readerToolId('), boot.indexOf('function setReaderToolHidden('));
+  assert.match(toolId, /for \(const \[id, btnId\] of Object\.entries\(READER_TOOLS\)\) if \(btnId === buttonId\) return id;\s*return null;/, 'the Nodus mark and ⋯ are not tools: no menu');
+  // The document card: a folder button at its right edge, on every tab's card.
+  assert.match(js, /reveal = el\("button", "nd-doc-reveal"\);[\s\S]{0,200}revealItemFile\(card\._ndDocItem\)[\s\S]{0,120}head\.appendChild\(reveal\);/);
+  assert.match(js, /async function revealItemFile\(item\) \{[\s\S]{0,400}getBestAttachment\(\)[\s\S]{0,300}Zotero\.File\.reveal\(path\)/);
+  assert.match(css, /\.nd-doc-reveal \{/);
+  for (const key of ['doc.revealMac', 'doc.revealWin', 'doc.revealLinux', 'doc.noFile']) {
+    assert.equal((js.match(new RegExp(`"${key.replace('.', '\\.')}": "`, 'g')) || []).length, 2, key + ' in English and Spanish');
+  }
+});
+
+test('reading tab: the document card heads it like the other tabs; "Leído" on the read action', () => {
+  const html = readSource('zotero-plugin/content/sidebar.html');
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  const css = readSource('zotero-plugin/content/sidebar.css');
+  assert.match(html, /data-panel="reading" hidden>\s*<div class="nd-doc-card" id="nd-reading-doc">\s*<div class="nd-item-head">\s*<span class="nd-doc-ico"><\/span>\s*<div id="nd-reading-doc-title" class="nd-item-title"><\/div>/);
+  assert.match(js, /syncDocCard\("#nd-reading-doc", "#nd-reading-doc-title", item, t\("pt\.noDocShort"\)\);/);
+  assert.match(js, /wireDocCard\("#nd-reading-doc"\);/);
+  assert.match(css, /\.nd-reading-panel--inactive > :not\(#nd-reading-state\):not\(#nd-reading-doc\) \{ display: none; \}/);
+  assert.match(readSource('zotero-plugin/content/reading-strings.sys.mjs'), /markReadShort: "Leído", markedReadShort: "Leído"/);
 });
 
 test('reading manager: Status and Queue sit beside a Progress column of their own', () => {
@@ -4184,6 +4221,21 @@ test('accent colour: Zotero red is the default and Nodus violet remains selectab
   assert.match(boot, /Zotero\.Prefs\.get\("nodus\.accent"\)/);
 });
 
+test('listen: Highlight and Underline share a row, like Undo and Redo', () => {
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  const html = readSource('zotero-plugin/content/sidebar.html');
+  assert.match(html, /<div class="nd-lp-markbox">\s*<div class="nd-lp-markhist">\s*<button id="nd-lp-mark"[^>]*><span class="nd-lp-markbtn-ico" data-ico="highlighter"[^>]*><\/span><span data-i18n="rp\.markShort">Highlight<\/span><\/button>\s*<button id="nd-lp-underline"[^>]*><span class="nd-lp-markbtn-ico" data-ico="underline"[^>]*><\/span><span data-i18n="rp\.underlineShort">Underline<\/span><\/button>\s*<\/div>/);
+  assert.match(js, /"rp\.markShort": "Resaltar", "rp\.underlineShort": "Subrayar"/);
+  assert.match(js, /on\("#nd-lp-underline", \(\) => markCurrentSentence\(undefined, "underline"\)\);/);
+  assert.match(js, /const underline = \$\("#nd-lp-underline"\); if \(underline\) underline\.disabled = !s\.canMark;/);
+  // Redo recreates the mark in its own type.
+  assert.match(js, /NDR\.mark\(entry\.session, entry\.idx, entry\.color, entry\.type\)/);
+  assert.match(js, /NH\.annotateSpans\(entry\.reader, entry\.pages, entry\.spans, entry\.text, entry\.color, entry\.type\)/);
+  assert.match(readSource('zotero-plugin/content/dom-reader.js'), /getAnnotationFromRange\(makeRange\(doc, s\), type === "underline" \? "underline" : "highlight", color\)/);
+  // The PDF path writes an underline annotation over the same rects.
+  assert.match(readSource('zotero-plugin/content/highlighter.js'), /type: type === "underline" \? "underline" : "highlight"/);
+});
+
 test('listen: undo and redo the sentence highlight, under the highlight colours', () => {
   const js = readSource('zotero-plugin/content/sidebar.js');
   const html = readSource('zotero-plugin/content/sidebar.html');
@@ -4193,7 +4245,7 @@ test('listen: undo and redo the sentence highlight, under the highlight colours'
   assert.match(html, /<div class="nd-lp-markhist">\s*<button id="nd-lp-mark-undo"[^>]*><span class="nd-lp-markbtn-ico" data-ico="undo"[^>]*><\/span><span data-i18n="rp\.markUndo">/, 'undo pairs its icon with its text');
   assert.match(html, /<button id="nd-lp-mark-redo"[^>]*><span class="nd-lp-markbtn-ico" data-ico="redo"[^>]*><\/span><span data-i18n="rp\.markRedo">/, 'redo pairs its icon with its text');
   // Two halves of the markbox width, so their outer edges line up with the
-  // full-width buttons above (highlight) and below (go to current position).
+  // highlight/underline row above and the full-width button below (go to current position).
   assert.match(css, /\.nd-lp-markhist \{ display: flex; gap: 8px; \}/);
   assert.match(css, /\.nd-lp-markhist \.nd-lp-markbtn \{ flex: 1 1 0; min-width: 0; \}/);
   assert.match(js, /on\("#nd-lp-mark-undo", \(\) => undoListenMark\(\)\);/);
@@ -4201,8 +4253,8 @@ test('listen: undo and redo the sentence highlight, under the highlight colours'
   assert.match(js, /const markUndo = \$\("#nd-lp-mark-undo"\); if \(markUndo\) markUndo\.disabled = !listenMarkUndo\.length;/);
   assert.match(js, /const markRedo = \$\("#nd-lp-mark-redo"\); if \(markRedo\) markRedo\.disabled = !listenMarkRedo\.length;/);
   assert.match(js, /function undoListenMark\(\) \{[\s\S]{0,220}NH\.revert\(entry\.keys, entry\.reader\)/, 'undo removes the latest sentence highlight');
-  assert.match(js, /function redoListenMark\(\) \{[\s\S]{0,420}NH\.annotateSpans\(entry\.reader, entry\.pages, entry\.spans, entry\.text, entry\.color\)/, 'redo highlights the same sentence again');
-  assert.match(js, /pushListenMark\(\{ kind: "pdf", reader: s\.reader, pages: s\.pages, spans: cur\.spans, text: cur\.text, color, keys \}\)/, 'each highlight is kept for undo');
+  assert.match(js, /function redoListenMark\(\) \{[\s\S]{0,420}NH\.annotateSpans\(entry\.reader, entry\.pages, entry\.spans, entry\.text, entry\.color, entry\.type\)/, 'redo highlights the same sentence again');
+  assert.match(js, /pushListenMark\(\{ kind: "pdf", type, reader: s\.reader, pages: s\.pages, spans: cur\.spans, text: cur\.text, color, keys \}\)/, 'each highlight is kept for undo');
   for (const key of ['rp.markUndo', 'rp.markRedo']) assert.equal((js.match(new RegExp(`"${key.replace('.', '\\.')}":`, 'g')) || []).length, 2, key + ' in both languages');
   assert.match(readSource('zotero-plugin/content/icons.js'), /\n {4}undo: '/);
   assert.match(readSource('zotero-plugin/content/icons.js'), /\n {4}redo: '/);

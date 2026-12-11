@@ -169,6 +169,16 @@ body {
 .nd-doc-card--clickable:hover { border-color: var(--nd-accent-line); }
 .nd-doc-card--empty .nd-item-title { font-weight: 400; color: var(--nd-muted); }
 .nd-doc-card .nd-doc-ico { flex: 0 0 auto; display: inline-flex; }
+/* Show in Finder, at the right of the document card. */
+.nd-doc-reveal {
+  flex: 0 0 auto; width: 24px; height: 24px; margin: -2px -4px -2px 0; padding: 0;
+  border: 1px solid transparent; border-radius: 6px; background: transparent;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--nd-muted); cursor: pointer;
+}
+.nd-doc-reveal[hidden] { display: none; }
+.nd-doc-reveal:hover { border-color: var(--nd-border); background: var(--nd-accent-soft); color: var(--nd-accent-text); }
+.nd-doc-reveal svg { width: 15px; height: 15px; display: block; }
 .nd-item-ico { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; cursor: default; }
 .nd-item-ico--ok { color: #059669; background: rgba(16,185,129,0.14); }
 .nd-item-ico--muted { color: var(--nd-muted); background: var(--nd-accent-soft); }
@@ -1590,7 +1600,7 @@ input.nd-cn-input { min-height: 34px; resize: none; }
 
 /* Reading Manager */
 .nd-reading-panel { padding: 12px; gap: 10px; overflow: auto; }
-.nd-reading-panel--inactive > :not(#nd-reading-state) { display: none; }
+.nd-reading-panel--inactive > :not(#nd-reading-state):not(#nd-reading-doc) { display: none; }
 #nd-reading-reactivate { justify-self: start; }
 .nd-reading-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
 .nd-reading-actions .nd-btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
