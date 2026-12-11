@@ -1021,6 +1021,10 @@ button.nd-conn--checking { cursor: progress; opacity: 0.8; }
 .nd-lp-markbtn:disabled { opacity: .45; cursor: default; }
 .nd-lp-markbtn > * { pointer-events: none; }
 .nd-lp-markbtn-ico { display: inline-flex; }
+/* Undo / redo the sentence highlight: two halves of the markbox width, so
+   their outer edges line up with the full-width buttons above and below. */
+.nd-lp-markhist { display: flex; gap: 8px; }
+.nd-lp-markhist .nd-lp-markbtn { flex: 1 1 0; min-width: 0; }
 .nd-swatches { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
 .nd-swatch { width: 22px; height: 22px; padding: 0; border: 1px solid rgba(0,0,0,0.12); border-radius: 6px; cursor: pointer; box-sizing: border-box; }
 .nd-swatch:hover { transform: scale(1.08); }

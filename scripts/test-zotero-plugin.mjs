@@ -4003,12 +4003,35 @@ test('accent colour: Zotero red is the default and Nodus violet remains selectab
   assert.match(boot, /Zotero\.Prefs\.get\("nodus\.accent"\)/);
 });
 
+test('listen: undo and redo the sentence highlight, under the highlight colours', () => {
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  const html = readSource('zotero-plugin/content/sidebar.html');
+  const css = readSource('zotero-plugin/content/sidebar.css');
+  const colorsAt = html.indexOf('id="nd-lp-colors"'), undoAt = html.indexOf('id="nd-lp-mark-undo"'), redoAt = html.indexOf('id="nd-lp-mark-redo"'), locateAt = html.indexOf('id="nd-lp-locate"');
+  assert.ok(html.indexOf('<div class="nd-lp-markbox">') < colorsAt && colorsAt < undoAt && undoAt < redoAt && redoAt < locateAt, 'undo left and redo right, just under the colours');
+  assert.match(html, /<div class="nd-lp-markhist">\s*<button id="nd-lp-mark-undo"[^>]*><span class="nd-lp-markbtn-ico" data-ico="undo"[^>]*><\/span><span data-i18n="rp\.markUndo">/, 'undo pairs its icon with its text');
+  assert.match(html, /<button id="nd-lp-mark-redo"[^>]*><span class="nd-lp-markbtn-ico" data-ico="redo"[^>]*><\/span><span data-i18n="rp\.markRedo">/, 'redo pairs its icon with its text');
+  // Two halves of the markbox width, so their outer edges line up with the
+  // full-width buttons above (highlight) and below (go to current position).
+  assert.match(css, /\.nd-lp-markhist \{ display: flex; gap: 8px; \}/);
+  assert.match(css, /\.nd-lp-markhist \.nd-lp-markbtn \{ flex: 1 1 0; min-width: 0; \}/);
+  assert.match(js, /on\("#nd-lp-mark-undo", \(\) => undoListenMark\(\)\);/);
+  assert.match(js, /on\("#nd-lp-mark-redo", \(\) => redoListenMark\(\)\);/);
+  assert.match(js, /const markUndo = \$\("#nd-lp-mark-undo"\); if \(markUndo\) markUndo\.disabled = !listenMarkUndo\.length;/);
+  assert.match(js, /const markRedo = \$\("#nd-lp-mark-redo"\); if \(markRedo\) markRedo\.disabled = !listenMarkRedo\.length;/);
+  assert.match(js, /function undoListenMark\(\) \{[\s\S]{0,220}NH\.revert\(entry\.keys, entry\.reader\)/, 'undo removes the latest sentence highlight');
+  assert.match(js, /function redoListenMark\(\) \{[\s\S]{0,420}NH\.annotateSpans\(entry\.reader, entry\.pages, entry\.spans, entry\.text, entry\.color\)/, 'redo highlights the same sentence again');
+  assert.match(js, /pushListenMark\(\{ kind: "pdf", reader: s\.reader, pages: s\.pages, spans: cur\.spans, text: cur\.text, color, keys \}\)/, 'each highlight is kept for undo');
+  for (const key of ['rp.markUndo', 'rp.markRedo']) assert.equal((js.match(new RegExp(`"${key.replace('.', '\\.')}":`, 'g')) || []).length, 2, key + ' in both languages');
+  assert.match(readSource('zotero-plugin/content/icons.js'), /\n {4}undo: '/);
+  assert.match(readSource('zotero-plugin/content/icons.js'), /\n {4}redo: '/);
+});
+
 test('listen: Go to current position under the highlight colours, in the tab and the balloon', () => {
   const js = readSource('zotero-plugin/content/sidebar.js');
   const html = readSource('zotero-plugin/content/sidebar.html');
   const colorsAt = html.indexOf('id="nd-lp-colors"'), locateAt = html.indexOf('id="nd-lp-locate"');
   assert.ok(html.indexOf('<div class="nd-lp-markbox">') < colorsAt && colorsAt < locateAt, 'the tab button sits under the colours');
-  assert.ok(html.slice(colorsAt, locateAt).split('</div>').length === 2, 'inside the same block, right after the colours');
   assert.match(js, /markRow\.appendChild\(colors\);\n {2}const locate = mk\("button", "nd-rp-markbtn"\);[^\n]*id = "nodus-rp-locate"[\s\S]{0,200}markRow\.appendChild\(locate\);/, 'and so does the balloon button');
   assert.match(js, /on\("#nd-lp-locate", \(\) => goToReadingPoint\(\)\);/);
   assert.match(js, /locate\.onclick = \(\) => goToReadingPoint\(reader\);/);
