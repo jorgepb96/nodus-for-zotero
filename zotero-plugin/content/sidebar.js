@@ -1274,14 +1274,17 @@ function syncDocCard(cardId, titleId, item, emptyText) {
   // Show in Finder (File Explorer, the folder on Linux), at the right of the card.
   const head = card.querySelector(".nd-item-head");
   let reveal = card.querySelector(".nd-doc-reveal");
-  if (head && !reveal) {
-    reveal = el("button", "nd-doc-reveal"); reveal.type = "button";
-    reveal.innerHTML = ico("folder", 15);
-    reveal.addEventListener("click", (e) => { e.stopPropagation(); revealItemFile(card._ndDocItem).catch(() => showToast(t("doc.noFile"))); });
-    head.appendChild(reveal);
-  }
+  if (head && !reveal) { reveal = docRevealButton(() => card._ndDocItem); head.appendChild(reveal); }
   if (reveal) { reveal.hidden = !item; reveal.title = revealLabel(); reveal.setAttribute("aria-label", reveal.title); }
   syncOcrOffersSoon();
+}
+// The folder button at the right of every document card, the chat's included.
+function docRevealButton(getItem) {
+  const reveal = el("button", "nd-doc-reveal"); reveal.type = "button";
+  reveal.innerHTML = ico("folder", 15);
+  reveal.title = revealLabel(); reveal.setAttribute("aria-label", reveal.title);
+  reveal.addEventListener("click", (e) => { e.stopPropagation(); revealItemFile(getItem()).catch(() => showToast(t("doc.noFile"))); });
+  return reveal;
 }
 // "Show in Finder" on macOS, "Show in File Explorer" on Windows, "Show in folder" on Linux.
 function revealLabel() {
@@ -1709,7 +1712,10 @@ async function refreshCurrentItem(force) {
   head.appendChild(itemTypeButton(cur.item));
   head.appendChild(el("div", "nd-item-title", title || cur.item.key));
   const icons = el("div", "nd-item-icons");
-  head.appendChild(icons); box.appendChild(head);
+  head.appendChild(icons);
+  const chatItem = cur.item;
+  head.appendChild(docRevealButton(() => chatItem));
+  box.appendChild(head);
   if (state.mode === "connected" && state.connected) {
     try {
       const r = await apiJson("/api/z/resolve", { method: "POST", body: JSON.stringify({ zoteroKey: state.item.key, libraryId: state.item.libraryId, doi: state.item.doi, title: state.item.title }) });
@@ -10736,14 +10742,33 @@ function notepadTabOpen() { return $("#nd-panel-notepad")?.hidden === false; }
 function renderNotepadTab() {
   syncDocCard("#nd-notepad-doc", "#nd-notepad-doc-title", readerDocumentItem(), t("pt.noDocShort"));
   const root = $("#nd-notepad-root");
-  if (!root || root.querySelector("iframe")) return;
+  if (root && root.querySelector("iframe")) { syncNotepadInsets(); return; }
+  if (!root) return;
   const frame = document.createElement("iframe");
   frame.className = "nd-notepad-frame";
   frame.setAttribute("title", t("tab.notepadTip"));
   let version = "";
   try { version = new URLSearchParams(location.search).get("v") || ""; } catch (e) {}
   frame.src = "chrome://nodus/content/notepad.html?layout=sidebar" + (version ? "&v=" + encodeURIComponent(version) : "");
+  frame.addEventListener("load", syncNotepadInsets);
   root.appendChild(frame);
+  if (typeof ResizeObserver === "function") {
+    const watch = new ResizeObserver(() => syncNotepadInsets());
+    watch.observe(root); const card = $("#nd-notepad-doc"); if (card) watch.observe(card);
+  }
+}
+// The Notepad page's rows (scope switch, search, list) line up with the document card
+// above them: the page takes the card's left and right edges as its own insets, measured,
+// so they match whatever the card's margins turn out to be.
+function syncNotepadInsets() {
+  const card = $("#nd-notepad-doc"), frame = document.querySelector("#nd-notepad-root .nd-notepad-frame");
+  let html = null;
+  try { html = frame && frame.contentDocument && frame.contentDocument.documentElement; } catch (e) {}
+  if (!card || !html || !notepadTabOpen()) return;
+  const c = card.getBoundingClientRect(), f = frame.getBoundingClientRect();
+  if (!c.width || !f.width) return;
+  html.style.setProperty("--zs-inset-start", Math.max(0, Math.round(c.left - f.left)) + "px");
+  html.style.setProperty("--zs-inset-end", Math.max(0, Math.round(f.right - c.right)) + "px");
 }
 /** bootstrap.js (via the Notepad service) brings the tab forward when a document moves here. */
 function showNotepadTab() {
