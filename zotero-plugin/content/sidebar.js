@@ -3675,6 +3675,27 @@ function rerenderChatMessageBody(index) {
   if (msg.role === "assistant") { body.setAttribute("data-raw", msg.content); renderRich(body, msg.content); }
   else body.textContent = msg.content;
   applyChatHighlights(body, msg.highlights);
+  followAnswerReading(body);
+}
+// Highlighting (or recolouring, or removing a highlight in) an answer that is being read
+// aloud redraws its text: the reading's plan pointed at the old text, so it is built
+// again on the new one and the sentence being read stays marked and followed.
+function followAnswerReading(body) {
+  const session = answerReading;
+  if (!session || session.body !== body || !NDR) return;
+  let plan;
+  try { plan = answerPlan(body); } catch (e) { return; }
+  const old = session.plan;
+  if (!plan || !plan.sentences.length) return;
+  if (plan.sentences.length !== old.sentences.length) {
+    // Should not happen (same text); keep the sentence being read by its words.
+    const cur = old.sentences[session.current];
+    const at = cur ? plan.sentences.findIndex((x) => x.text === cur.text) : -1;
+    if (at < 0) return;
+    session.current = at;
+  }
+  session.plan = plan;
+  if (session.current >= 0) { try { NDR.highlight(session, session.current, answerColors()); } catch (e) {} }
 }
 
 function persistChatHighlights() {
@@ -6218,6 +6239,7 @@ function answerColors() {
   let dark = false; try { dark = !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); } catch (e) {}
   return NPR.readingColors(dark ? "dark" : "light", prefs.highlight || "");
 }
+function answerPlan(body) { return NDR.buildDomPlan([body], Object.assign({}, NPR, { isReferencesHeading: () => false }), { skip: ANSWER_SKIP }); }
 async function toggleAnswerReading(key, body, fallbackText, fromOffset) {
   if (!voicePlayer) return;
   if (answerReading && answerReading.key === key) { stopAnswerReading(); return; }
@@ -6225,7 +6247,7 @@ async function toggleAnswerReading(key, body, fallbackText, fromOffset) {
   let blocker = voiceBlocker();
   if (!blocker) { await loadVoiceCatalog(false); blocker = voiceBlocker(); }
   if (blocker) { updateListenButtons(); showVoiceSetup(blocker); return; }
-  const plan = NDR.buildDomPlan([body], Object.assign({}, NPR, { isReferencesHeading: () => false }), { skip: ANSWER_SKIP });
+  const plan = answerPlan(body);
   if (!plan.sentences.length) return toggleListen(key, fallbackText, "markdown");
   let first = 0;
   if (Number.isFinite(fromOffset) && fromOffset > 0) {
@@ -11020,11 +11042,36 @@ function syncNotepadInsets() {
   let html = null;
   try { html = frame && frame.contentDocument && frame.contentDocument.documentElement; } catch (e) {}
   if (!card || !html || !notepadTabOpen()) return;
+  // The page draws its rows a moment after the frame appears (its load event does not
+  // always reach us): until they are there, look again shortly; then follow the page.
+  if (!html.querySelector(".zs-explorer-top")) {
+    if (!frame._ndWait) frame._ndWait = setTimeout(() => { frame._ndWait = null; syncNotepadInsets(); }, 150);
+    return;
+  }
+  if (frame._ndWatched !== html && typeof ResizeObserver === "function") {
+    frame._ndWatched = html;
+    try { new ResizeObserver(() => syncNotepadInsets()).observe(html); } catch (e) {}
+  }
   const c = card.getBoundingClientRect(), f = frame.getBoundingClientRect();
   if (!c.width || !f.width) return;
   html.style.setProperty("--zs-inset-start", Math.max(0, Math.round(c.left - f.left)) + "px");
   html.style.setProperty("--zs-inset-end", Math.max(0, Math.round(f.right - c.right)) + "px");
+  html.style.setProperty("--zs-sb", Math.min(Math.max(0, Math.round(f.right - c.right)), scrollbarWidth(frame.contentDocument)) + "px");
 }
+// The width a scrollbar takes in this document (0 with overlay scrollbars).
+function scrollbarWidth(doc) {
+  try {
+    const probe = doc.createElement("div");
+    probe.style.cssText = "position:absolute;top:-200px;left:-200px;width:100px;height:100px;overflow:scroll;visibility:hidden";
+    (doc.body || doc.documentElement).appendChild(probe);
+    const w = probe.offsetWidth - probe.clientWidth; probe.remove();
+    return Number.isFinite(w) && w > 0 ? w : 0;
+  } catch (e) { return 0; }
+}
+// Every tab leaves the scrollbar's room on the right (see .nd-panel in sidebar.css).
+function syncScrollbarRoom() { try { document.documentElement.style.setProperty("--nd-sb", scrollbarWidth(document) + "px"); } catch (e) {} }
+syncScrollbarRoom();
+try { window.addEventListener("resize", syncScrollbarRoom); } catch (e) {}
 /** bootstrap.js (via the Notepad service) brings the tab forward when a document moves here. */
 function showNotepadTab() {
   if (!tabAvailable("notepad")) return;

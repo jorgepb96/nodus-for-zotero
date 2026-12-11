@@ -202,7 +202,8 @@ input, textarea { font: inherit; color: inherit; }
 .zs-explorer-top .zs-seg { flex: 1 1 auto; }
 /* The same gap as the row above, so the search box ends where the scope switch does. */
 .zs-search-row { display: flex; align-items: center; gap: 8px; padding: 0 var(--zs-inset-end, 12px) 8px var(--zs-inset-start, 12px); }
-.zs-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px var(--zs-inset-end, 12px) 12px var(--zs-inset-start, 12px); display: flex; flex-direction: column; gap: 6px; }
+/* The list keeps its scrollbar inside the right inset (--zs-sb), so its cards end where the rows above do. */
+.zs-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 2px calc(var(--zs-inset-end, 12px) - var(--zs-sb, 0px)) 12px var(--zs-inset-start, 12px); display: flex; flex-direction: column; gap: 6px; }
 .zs-card { position: relative; flex: 0 0 auto; padding: 8px 10px; border: 1px solid var(--nd-border); border-radius: 8px; background: var(--nd-card); font-size: 12px; cursor: pointer; outline: none; }
 .zs-card:hover { border-color: var(--nd-accent-line); }
 .zs-card--active { border-color: var(--nd-accent); box-shadow: inset 3px 0 0 var(--nd-accent); }
