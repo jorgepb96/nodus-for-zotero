@@ -1029,6 +1029,8 @@ button.nd-conn--checking { cursor: progress; opacity: 0.8; }
 .nd-lp-markbtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 36px; padding: 8px 12px; border: 1px solid var(--nd-accent-line); border-radius: 9px; background: var(--nd-bg); color: var(--nd-accent-text); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; box-sizing: border-box; }
 .nd-lp-markbtn:hover:not(:disabled) { background: var(--nd-accent-soft); }
 .nd-lp-markbtn:disabled { opacity: .45; cursor: default; }
+.nd-lp-floatbar { display: flex; flex-direction: column; gap: 3px; padding-top: 9px; border-top: 1px solid var(--nd-border); }
+.nd-lp-floatbar .nd-set-desc { margin: 0 0 0 22px; }
 .nd-lp-markbtn > * { pointer-events: none; }
 .nd-lp-markbtn-ico { display: inline-flex; }
 /* Undo / redo the sentence highlight: two halves of the markbox width, so

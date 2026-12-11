@@ -151,7 +151,7 @@ const I18N = {
     "source.label": "Sources", "source.title": "Choose exactly which Zotero sources chat may use",
     "source.current": "Current document", "source.selection": "Selected items", "source.collection": "Current collection + subcollections", "source.library": "Indexed library",
     "mini.title": "Reading the answer", "mini.sentence": "Sentence {n} of {total}", "mini.stop": "Stop and close",
-    "api.title": "Local API for AI agents", "api.enabled": "Let AI agents and scripts on this computer manage the reading queue", "api.url": "Address", "api.token": "Token", "api.copyPrompt": "Copy instructions for an AI", "api.copyToken": "Copy token", "api.newToken": "New token", "api.copied": "Copied. Paste it into your AI agent.", "api.newTokenConfirm": "Make a new token? Agents that have the current one will stop getting in.", "api.newTokenDone": "New token ready.", "api.off": "Off", "api.hint": "Paste the instructions into Claude Code, Codex or any agent that can run commands: it can then list, add, remove and reorder items in the general queue or a collection's, and change their status. Only programs with the token get in; web pages never do. A new token locks out every agent that had the old one.", "rp.markShort": "Highlight", "rp.underlineShort": "Underline", "rp.underline": "Underline this sentence in the PDF", "rp.underlined": "Sentence underlined.", "doc.revealMac": "Show in Finder", "doc.revealWin": "Show in File Explorer", "doc.revealLinux": "Show in folder", "doc.noFile": "This document has no file on this computer.", "rtb.reveal": "Show the file", "rp.locate": "Scroll the document back to the sentence being read", "rp.locateShort": "Go to current position", "rp.markColor": "Highlight and underline colour",
+    "lb.toggle": "Floating bar in the document", "lb.hint": "These controls in a thin bar over the open document. Drag it anywhere; double-click its grip to put it back at the bottom.", "lb.title": "Listen controls", "lb.drag": "Drag to move · double-click to put it back", "lb.close": "Hide until the next reading", "api.title": "Local API for AI agents", "api.enabled": "Let AI agents and scripts on this computer manage the reading queue", "api.url": "Address", "api.token": "Token", "api.copyPrompt": "Copy instructions for an AI", "api.copyToken": "Copy token", "api.newToken": "New token", "api.copied": "Copied. Paste it into your AI agent.", "api.newTokenConfirm": "Make a new token? Agents that have the current one will stop getting in.", "api.newTokenDone": "New token ready.", "api.off": "Off", "api.hint": "Paste the instructions into Claude Code, Codex or any agent that can run commands: it can then list, add, remove and reorder items in the general queue or a collection's, and change their status. Only programs with the token get in; web pages never do. A new token locks out every agent that had the old one.", "rp.markShort": "Highlight", "rp.underlineShort": "Underline", "rp.underline": "Underline this sentence in the PDF", "rp.underlined": "Sentence underlined.", "doc.revealMac": "Show in Finder", "doc.revealWin": "Show in File Explorer", "doc.revealLinux": "Show in folder", "doc.noFile": "This document has no file on this computer.", "rtb.reveal": "Show the file", "rp.locate": "Scroll the document back to the sentence being read", "rp.locateShort": "Go to current position", "rp.markColor": "Highlight and underline colour",
     "color.yellow": "Yellow", "color.red": "Red", "color.green": "Green", "color.blue": "Blue", "color.purple": "Purple", "color.magenta": "Magenta", "color.orange": "Orange", "color.gray": "Grey",
     "lv.title": "Local voice models", "lv.desc": "Download and manage voices that run on this computer, without Nodus Research.",
     "lv.name.kokoro-82m-int8": "Kokoro 82M · int8", "lv.name.phonon-31m-en": "Phonon S · 31M · English", "lv.name.phonon-40m-es": "Phonon · 40M · Spanish", "lv.name.pocket-tts-6l": "Pocket TTS · multilingual · 6 layers", "lv.engineLocal": "Standalone mode: answers and documents are read with the models below, on this computer. Nodus Research is not needed.", "lv.engineNodus": "Linked mode: voices come from Nodus Research, which must be open. The models below are used in Standalone mode.",
@@ -514,7 +514,7 @@ const I18N = {
     "source.label": "Fuentes", "source.title": "Elige exactamente qué fuentes de Zotero puede usar el chat",
     "source.current": "Documento actual", "source.selection": "Ítems seleccionados", "source.collection": "Colección actual + subcolecciones", "source.library": "Biblioteca indexada",
     "mini.title": "Leyendo la respuesta", "mini.sentence": "Frase {n} de {total}", "mini.stop": "Detener y cerrar",
-    "api.title": "API local para agentes de IA", "api.enabled": "Dejar que agentes de IA y scripts de este ordenador gestionen la cola de lectura", "api.url": "Dirección", "api.token": "Token", "api.copyPrompt": "Copiar instrucciones para una IA", "api.copyToken": "Copiar token", "api.newToken": "Nuevo token", "api.copied": "Copiado. Pégalo en tu agente de IA.", "api.newTokenConfirm": "¿Crear un token nuevo? Los agentes que tengan el actual dejarán de poder entrar.", "api.newTokenDone": "Token nuevo listo.", "api.off": "Desactivada", "api.hint": "Pega las instrucciones en Claude Code, Codex o cualquier agente que pueda ejecutar órdenes: podrá ver, añadir, quitar y reordenar elementos en la cola general o en la de una colección, y cambiar su estado. Solo entran los programas con el token; las páginas web nunca. Un token nuevo deja fuera a todos los agentes que tenían el anterior.", "rp.markShort": "Resaltar", "rp.underlineShort": "Subrayar", "rp.underline": "Subrayar esta frase en el PDF", "rp.underlined": "Frase subrayada.", "doc.revealMac": "Mostrar en Finder", "doc.revealWin": "Mostrar en el Explorador de archivos", "doc.revealLinux": "Mostrar en la carpeta", "doc.noFile": "Este documento no tiene un archivo en este ordenador.", "rtb.reveal": "Mostrar el archivo", "rp.locate": "Volver en el documento a la frase que se está leyendo", "rp.locateShort": "Ir al punto actual", "rp.markColor": "Color del resaltado y el subrayado",
+    "lb.toggle": "Barra flotante en el documento", "lb.hint": "Estos controles en una barra fina sobre el documento abierto. Arrástrala donde quieras; doble clic en el asa la devuelve abajo.", "lb.title": "Controles de Escuchar", "lb.drag": "Arrastra para moverla · doble clic para devolverla a su sitio", "lb.close": "Ocultar hasta la siguiente lectura", "api.title": "API local para agentes de IA", "api.enabled": "Dejar que agentes de IA y scripts de este ordenador gestionen la cola de lectura", "api.url": "Dirección", "api.token": "Token", "api.copyPrompt": "Copiar instrucciones para una IA", "api.copyToken": "Copiar token", "api.newToken": "Nuevo token", "api.copied": "Copiado. Pégalo en tu agente de IA.", "api.newTokenConfirm": "¿Crear un token nuevo? Los agentes que tengan el actual dejarán de poder entrar.", "api.newTokenDone": "Token nuevo listo.", "api.off": "Desactivada", "api.hint": "Pega las instrucciones en Claude Code, Codex o cualquier agente que pueda ejecutar órdenes: podrá ver, añadir, quitar y reordenar elementos en la cola general o en la de una colección, y cambiar su estado. Solo entran los programas con el token; las páginas web nunca. Un token nuevo deja fuera a todos los agentes que tenían el anterior.", "rp.markShort": "Resaltar", "rp.underlineShort": "Subrayar", "rp.underline": "Subrayar esta frase en el PDF", "rp.underlined": "Frase subrayada.", "doc.revealMac": "Mostrar en Finder", "doc.revealWin": "Mostrar en el Explorador de archivos", "doc.revealLinux": "Mostrar en la carpeta", "doc.noFile": "Este documento no tiene un archivo en este ordenador.", "rtb.reveal": "Mostrar el archivo", "rp.locate": "Volver en el documento a la frase que se está leyendo", "rp.locateShort": "Ir al punto actual", "rp.markColor": "Color del resaltado y el subrayado",
     "color.yellow": "Amarillo", "color.red": "Rojo", "color.green": "Verde", "color.blue": "Azul", "color.purple": "Morado", "color.magenta": "Magenta", "color.orange": "Naranja", "color.gray": "Gris",
     "lv.title": "Modelos de voz locales", "lv.desc": "Descarga y gestiona voces que funcionan en este ordenador, sin Nodus Research.",
     "lv.name.kokoro-82m-int8": "Kokoro 82M · int8", "lv.name.phonon-31m-en": "Phonon S · 31M · inglés", "lv.name.phonon-40m-es": "Phonon · 40M · español", "lv.name.pocket-tts-6l": "Pocket TTS · multilingüe · 6 capas", "lv.engineLocal": "Modo autónomo: las respuestas y los documentos se leen con los modelos de abajo, en este ordenador. No hace falta Nodus Research.", "lv.engineNodus": "Modo vinculado: las voces vienen de Nodus Research, que debe estar abierto. Los modelos de abajo se usan en modo autónomo.",
@@ -7408,6 +7408,9 @@ function wireListenTab() {
   if (range) range.addEventListener("input", () => setReaderSpeed(range.value));
   const remember = $("#nd-lp-remember");
   if (remember) remember.addEventListener("change", () => setRememberPosition(remember.checked));
+  const floatBar = $("#nd-lp-floatbar");
+  if (floatBar) { floatBar.checked = listenBarEnabled(); floatBar.addEventListener("change", () => setListenBarEnabled(floatBar.checked)); }
+  syncListenBars();
   wireReadingHighlight("nd-lp");
   syncReadingHighlightOptions();
   placeSpeedScale($("#nd-lp-panel-scale") || document.querySelector("#nd-panel-listen .nd-scale"));
@@ -7471,7 +7474,7 @@ function goToReadingPoint(reader = activeReader()) {
 function pushListenMark(entry) {
   listenMarkUndo.push(entry);
   listenMarkRedo.length = 0;
-  refreshListenTab();
+  refreshListenTab(); refreshListenBars();
 }
 function undoListenMark() {
   const entry = listenMarkUndo.pop();
@@ -7479,7 +7482,7 @@ function undoListenMark() {
   try { NH.revert(entry.keys, entry.reader); } catch (e) {}
   listenMarkRedo.push(entry);
   showToast(t("hl.reverted"));
-  refreshListenTab();
+  refreshListenTab(); refreshListenBars();
 }
 function redoListenMark() {
   const entry = listenMarkRedo.pop();
@@ -7495,7 +7498,7 @@ function redoListenMark() {
     listenMarkUndo.push(entry);
     showToast(t("hl.redone"));
   }
-  refreshListenTab();
+  refreshListenTab(); refreshListenBars();
 }
 // type: "highlight" (the default) or "underline", as Zotero's annotation types.
 function markCurrentSentence(reader = activeReader(), type = "highlight") {
@@ -7571,6 +7574,7 @@ function applyAccent(color) {
       const d = (() => { try { return r._iframeWindow.document; } catch (e) { return null; } })();
       if (!d) continue;
       const st = d.getElementById("nodus-rp-style"); if (st) st.textContent = readerPanelCss(hex);
+      const lb = d.getElementById("nodus-lb-style"); if (lb) lb.textContent = listenBarCss(hex);
       const dark = (() => { try { return d.defaultView.matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) { return false; } })();
       const btn = d.getElementById("nodus-read-btn"); if (btn) btn.style.color = dark ? darkAccentText(hex) : hex;
       const mark = d.getElementById("nodus-reader-btn"); if (mark) mark.innerHTML = markSvg(hex);
@@ -7640,6 +7644,7 @@ function syncMarkColors() {
   const reader = (paperSession && paperSession.reader) || activeReader();
   const doc = reader && readerPanelDoc(reader);
   if (doc) renderMarkColors(doc.getElementById("nodus-rp-colors"));
+  refreshListenBars();
 }
 // Speed marks at their real value on a 0.5–4 slider (thumb ≈ 16 px wide).
 function placeSpeedScale(scale) {
@@ -7662,6 +7667,7 @@ function refreshReaderPanel() {
   const readers = [];
   for (const r of [activeReader(), paperSession && paperSession.reader]) if (r && !readers.includes(r)) readers.push(r);
   for (const r of readers) { try { refreshReaderBalloon(r); } catch (e) { try { Zotero.logError(e); } catch (x) {} } }
+  refreshListenBars();
 }
 function refreshReaderBalloon(reader) {
   const doc = reader && readerPanelDoc(reader);
@@ -7683,6 +7689,255 @@ function refreshReaderBalloon(reader) {
   if (out) out.textContent = Number(readerRate()).toFixed(2) + "×";
   const remember = doc.getElementById("nodus-rp-remember");
   if (remember && doc.activeElement !== remember) remember.checked = rememberPositionEnabled();
+}
+
+// ── Floating listen bar ──
+// Optional (Listen tab → "Floating bar in the document", off by default): a thin bar over
+// the open document with the Listen controls in one row, split into sections by thin
+// rules: move · transport and stop · highlight, underline and colour · undo, redo ·
+// go to the sentence, resume. It starts at the bottom centre of the document view, can
+// be dragged anywhere (double-click the grip to put it back), and its × hides it until
+// the next reading starts; the option stays on.
+const LISTEN_BAR_CSS = `
+.nd-lb,.nd-lb-pop{--a:__A__;--a-text:var(--a);--a-rgb:__ARGB__;--a-on:__AON__;--a-soft:rgba(var(--a-rgb),.12);--a-line:rgba(var(--a-rgb),.28);--bg:#fff;--fg:#1f2430;--muted:#6b7280;--border:rgba(0,0,0,.12);
+  font:13px/1.45 -apple-system,"Segoe UI",system-ui,sans-serif;color:var(--fg);box-sizing:border-box}
+@media (prefers-color-scheme: dark){.nd-lb,.nd-lb-pop{--a-text:__ATEXT__;--bg:#1c1c22;--fg:#e7e6ee;--muted:#9aa0ac;--border:rgba(255,255,255,.14)}}
+.nd-lb *,.nd-lb-pop *{box-sizing:border-box}
+.nd-lb{position:fixed;z-index:9990;display:flex;align-items:center;gap:2px;height:42px;padding:0 8px 0 4px;border-radius:14px;background:var(--bg);border:1px solid var(--border);
+  box-shadow:0 8px 28px rgba(0,0,0,.18),0 1px 3px rgba(0,0,0,.08);user-select:none;touch-action:none;overflow:visible}
+.nd-lb[hidden],.nd-lb-pop[hidden]{display:none}
+.nd-lb--dragging{cursor:grabbing;box-shadow:0 14px 38px rgba(0,0,0,.26),0 1px 3px rgba(0,0,0,.1)}
+.nd-lb-grip{display:inline-flex;align-items:center;justify-content:center;width:18px;height:30px;color:var(--muted);cursor:grab;border-radius:6px;opacity:.7}
+.nd-lb-grip:hover{opacity:1;background:var(--a-soft);color:var(--a-text)}
+.nd-lb--dragging .nd-lb-grip{cursor:grabbing}
+.nd-lb-sep{flex:0 0 1px;width:1px;height:20px;margin:0 6px;background:var(--border)}
+.nd-lb-group{display:flex;align-items:center;gap:2px}
+.nd-lb-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--fg);cursor:pointer;font:inherit}
+.nd-lb-btn:hover:not(:disabled){background:var(--a-soft);color:var(--a-text)}
+.nd-lb-btn:disabled{opacity:.35;cursor:default}
+.nd-lb-btn:focus-visible,.nd-lb-play:focus-visible,.nd-lb-dot:focus-visible,.nd-lb-x:focus-visible{outline:2px solid var(--a);outline-offset:1px}
+.nd-lb-btn svg{width:15px;height:15px;display:block}
+.nd-lb-btn--accent{color:var(--a-text)}
+.nd-lb-play{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;margin:0 3px;padding:0;border:0;border-radius:50%;background:var(--a);color:var(--a-on);cursor:pointer;box-shadow:0 2px 6px rgba(var(--a-rgb),.35)}
+.nd-lb-play:hover:not(:disabled){filter:brightness(1.08)}
+.nd-lb-play:disabled{opacity:.6;cursor:wait}
+.nd-lb-play svg{width:14px;height:14px;display:block}
+.nd-lb-stop:hover:not(:disabled){color:#dc2626!important;background:rgba(239,68,68,.1)!important}
+.nd-lb-dot{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:transparent;cursor:pointer}
+.nd-lb-dot:hover,.nd-lb-dot[aria-expanded="true"]{background:var(--a-soft)}
+.nd-lb-dot>span{display:block;width:14px;height:14px;border-radius:50%;border:1px solid rgba(0,0,0,.15);box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--border)}
+.nd-lb-progress{position:absolute;left:14px;right:14px;bottom:-1px;height:2px;border-radius:999px;overflow:hidden;pointer-events:none}
+.nd-lb-progress>span{display:block;height:100%;width:0;background:var(--a);border-radius:999px;transition:width .3s}
+.nd-lb-x{position:absolute;top:-7px;right:-7px;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:1px solid var(--border);border-radius:50%;background:var(--bg);color:var(--muted);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.14);opacity:.85}
+.nd-lb-x:hover{opacity:1;color:var(--a-text);border-color:var(--a-line)}
+.nd-lb-x svg{width:10px;height:10px;display:block}
+.nd-lb-pop{position:fixed;z-index:9991;display:flex;gap:6px;padding:8px;border-radius:12px;background:var(--bg);border:1px solid var(--border);box-shadow:0 10px 28px rgba(0,0,0,.2)}
+.nd-lb-pop .nd-swatch{width:20px;height:20px;padding:0;border:1px solid rgba(0,0,0,.12);border-radius:6px;cursor:pointer}
+.nd-lb-pop .nd-swatch[aria-checked="true"]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--a)}
+`;
+function listenBarCss(hex) {
+  const a = NS.normalizeHex ? (NS.normalizeHex(hex || (NS.getAccent && NS.getAccent())) || "#cc2936") : "#cc2936";
+  return LISTEN_BAR_CSS.replace("__A__", a).replace("__ARGB__", accentRgb(a).join(",")).replace("__AON__", onAccent(a)).replace("__ATEXT__", darkAccentText(a));
+}
+function listenBarEnabled() { try { return Zotero.Prefs.get("nodus.listenBar") === true; } catch (e) { return false; } }
+function setListenBarEnabled(on) {
+  try { Zotero.Prefs.set("nodus.listenBar", !!on); } catch (e) {}
+  listenBarDismissed.clear();
+  const box = $("#nd-lp-floatbar"); if (box && box.checked !== !!on) box.checked = !!on;
+  syncListenBars();
+}
+// Readers whose bar was closed with ×, and whether each was reading at the last refresh:
+// the bar comes back when a reading starts there again.
+const listenBarDismissed = new Set();
+const listenBarWasActive = new Map();
+function readerKeyOf(reader) { return reader && (reader.tabID || reader._instanceID || reader.itemID); }
+// Where the bar sits, as the fractions of the reader window its centre and its top are
+// at, so it keeps its place when the window changes size. null: the default place.
+function listenBarPlace() {
+  try { const p = JSON.parse(Zotero.Prefs.get("nodus.listenBarPos") || "null"); if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) return p; } catch (e) {}
+  return null;
+}
+// The document view inside the reader (without its sidebars), or the window.
+function listenBarArea(doc) {
+  const win = doc.defaultView;
+  for (const sel of ["#split-view", ".split-view", "#primary-view", ".primary-view"]) {
+    const el = doc.querySelector(sel);
+    const r = el && el.getBoundingClientRect();
+    if (r && r.width > 120 && r.height > 120) return r;
+  }
+  return { left: 0, top: 0, right: win.innerWidth, bottom: win.innerHeight, width: win.innerWidth, height: win.innerHeight };
+}
+function placeListenBar(bar) {
+  const doc = bar.ownerDocument, win = doc.defaultView;
+  const w = bar.offsetWidth, h = bar.offsetHeight;
+  const place = listenBarPlace();
+  let left, top;
+  if (place) { left = place.x * win.innerWidth - w / 2; top = place.y * win.innerHeight; }
+  else { const a = listenBarArea(doc); left = a.left + (a.width - w) / 2; top = a.bottom - h - 22; }
+  bar.style.left = Math.round(Math.max(8, Math.min(left, win.innerWidth - w - 8))) + "px";
+  bar.style.top = Math.round(Math.max(8, Math.min(top, win.innerHeight - h - 8))) + "px";
+}
+function closeListenBarColors(doc) {
+  const pop = doc && doc.getElementById("nodus-lb-colors"); if (pop) pop.remove();
+  const dot = doc && doc.getElementById("nodus-lb-dot"); if (dot) dot.setAttribute("aria-expanded", "false");
+}
+function openListenBarColors(bar) {
+  const doc = bar.ownerDocument, win = doc.defaultView;
+  if (doc.getElementById("nodus-lb-colors")) { closeListenBarColors(doc); return; }
+  const dot = doc.getElementById("nodus-lb-dot");
+  const pop = doc.createElement("div"); pop.className = "nd-lb-pop"; pop.id = "nodus-lb-colors"; pop.setAttribute("role", "radiogroup");
+  renderMarkColors(pop);
+  // Capture: each swatch stops its own click once it has set the colour.
+  pop.addEventListener("click", (e) => { if (e.target.closest(".nd-swatch")) setTimeout(() => closeListenBarColors(doc), 0); }, true);
+  doc.body.appendChild(pop);
+  const d = dot.getBoundingClientRect(), b = bar.getBoundingClientRect();
+  const left = Math.max(8, Math.min(d.left + d.width / 2 - pop.offsetWidth / 2, win.innerWidth - pop.offsetWidth - 8));
+  const above = b.top - pop.offsetHeight - 8;
+  pop.style.left = Math.round(left) + "px";
+  pop.style.top = Math.round(above >= 8 ? above : b.bottom + 8) + "px";
+  dot.setAttribute("aria-expanded", "true");
+  const first = pop.querySelector('[aria-checked="true"]') || pop.querySelector(".nd-swatch"); try { first.focus(); } catch (e) {}
+}
+function removeListenBar(reader) {
+  const doc = reader && readerPanelDoc(reader);
+  const bar = doc && doc.getElementById("nodus-lb");
+  if (!bar) return;
+  closeListenBarColors(doc);
+  try { bar._unlisten && bar._unlisten(); } catch (e) {}
+  bar.remove();
+}
+function buildListenBar(reader, doc) {
+  if (!doc.getElementById("nodus-lb-style")) {
+    const st = doc.createElement("style"); st.id = "nodus-lb-style"; st.textContent = listenBarCss(); (doc.head || doc.documentElement).appendChild(st);
+  }
+  const mk = (tag, cls) => { const e = doc.createElement(tag); if (cls) e.className = cls; return e; };
+  const bar = mk("div", "nd-lb"); bar.id = "nodus-lb"; bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", t("lb.title"));
+  const sep = () => bar.appendChild(mk("span", "nd-lb-sep"));
+  const btn = (host, icon, key, id, cls, run) => {
+    const b = mk("button", "nd-lb-btn" + (cls ? " " + cls : "")); b.type = "button"; b.id = id; b.innerHTML = ico(icon, 15);
+    b.title = t(key); b.setAttribute("aria-label", t(key)); b.addEventListener("click", run); host.appendChild(b); return b;
+  };
+  const grip = mk("span", "nd-lb-grip"); grip.id = "nodus-lb-grip"; grip.innerHTML = ico("grip", 14); grip.title = t("lb.drag"); bar.appendChild(grip);
+  sep();
+  const jump = (kind) => { paperJump(kind, reader).catch(() => {}); };
+  const transport = bar.appendChild(mk("div", "nd-lb-group"));
+  btn(transport, "chevrons-left", "rp.prevPara", "nodus-lb-prev-para", "nd-lb-nav", () => jump("prevPara"));
+  btn(transport, "chevron-left", "rp.prevSent", "nodus-lb-prev-sent", "nd-lb-nav", () => jump("prevSent"));
+  const play = mk("button", "nd-lb-play"); play.type = "button"; play.id = "nodus-lb-play"; play.addEventListener("click", () => playPausePaper(reader)); transport.appendChild(play);
+  btn(transport, "chevron-right", "rp.nextSent", "nodus-lb-next-sent", "nd-lb-nav", () => jump("nextSent"));
+  btn(transport, "chevrons-right", "rp.nextPara", "nodus-lb-next-para", "nd-lb-nav", () => jump("nextPara"));
+  btn(transport, "square", "rp.stop", "nodus-lb-stop", "nd-lb-stop", () => stopPaperReading(reader));
+  sep();
+  const marks = bar.appendChild(mk("div", "nd-lb-group"));
+  btn(marks, "highlighter", "rp.mark", "nodus-lb-mark", "nd-lb-btn--accent", () => markCurrentSentence(reader));
+  btn(marks, "underline", "rp.underline", "nodus-lb-underline", "nd-lb-btn--accent", () => markCurrentSentence(reader, "underline"));
+  const dot = mk("button", "nd-lb-dot"); dot.type = "button"; dot.id = "nodus-lb-dot"; dot.setAttribute("aria-haspopup", "true"); dot.setAttribute("aria-expanded", "false");
+  dot.appendChild(mk("span")); dot.addEventListener("click", (e) => { e.stopPropagation(); openListenBarColors(bar); }); marks.appendChild(dot);
+  sep();
+  const hist = bar.appendChild(mk("div", "nd-lb-group"));
+  btn(hist, "undo", "rp.markUndo", "nodus-lb-undo", "", () => undoListenMark());
+  btn(hist, "redo", "rp.markRedo", "nodus-lb-redo", "", () => redoListenMark());
+  sep();
+  const nav = bar.appendChild(mk("div", "nd-lb-group"));
+  btn(nav, "locate", "rp.locate", "nodus-lb-locate", "", () => goToReadingPoint(reader));
+  btn(nav, "history", "rp.resumeLast", "nodus-lb-resume", "", () => resumePaperReading(reader));
+  const progress = mk("div", "nd-lb-progress"); const fill = mk("span"); fill.id = "nodus-lb-fill"; progress.appendChild(fill); bar.appendChild(progress);
+  const x = mk("button", "nd-lb-x"); x.type = "button"; x.id = "nodus-lb-close"; x.innerHTML = ico("x", 10); x.title = t("lb.close"); x.setAttribute("aria-label", t("lb.close"));
+  x.addEventListener("click", (e) => { e.stopPropagation(); listenBarDismissed.add(readerKeyOf(reader)); removeListenBar(reader); });
+  bar.appendChild(x);
+  // Drag from the grip or the bar's empty space; the place is kept as window fractions.
+  let drag = null;
+  bar.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || (e.target.closest("button") && !e.target.closest("#nodus-lb-grip"))) return;
+    const r = bar.getBoundingClientRect();
+    drag = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false };
+    try { bar.setPointerCapture(e.pointerId); } catch (x2) {}
+    closeListenBarColors(doc);
+    e.preventDefault();
+  });
+  bar.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const win = doc.defaultView, w = bar.offsetWidth, h = bar.offsetHeight;
+    drag.moved = true; bar.classList.add("nd-lb--dragging");
+    bar.style.left = Math.round(Math.max(8, Math.min(e.clientX - drag.dx, win.innerWidth - w - 8))) + "px";
+    bar.style.top = Math.round(Math.max(8, Math.min(e.clientY - drag.dy, win.innerHeight - h - 8))) + "px";
+  });
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const moved = drag.moved; drag = null; bar.classList.remove("nd-lb--dragging");
+    try { bar.releasePointerCapture(e.pointerId); } catch (x2) {}
+    if (!moved) return;
+    const win = doc.defaultView, r = bar.getBoundingClientRect();
+    try { Zotero.Prefs.set("nodus.listenBarPos", JSON.stringify({ x: (r.left + r.width / 2) / win.innerWidth, y: r.top / win.innerHeight })); } catch (x2) {}
+    placeOpenListenBars(bar);
+  };
+  bar.addEventListener("pointerup", endDrag);
+  bar.addEventListener("pointercancel", endDrag);
+  grip.addEventListener("dblclick", () => { try { Zotero.Prefs.clear("nodus.listenBarPos"); } catch (x2) { try { Zotero.Prefs.set("nodus.listenBarPos", ""); } catch (x3) {} } placeOpenListenBars(null); });
+  bar.addEventListener("keydown", (e) => { if (e.key === "Escape") closeListenBarColors(doc); });
+  // A click elsewhere closes the colours; the window's size keeps the bar in view.
+  const win = doc.defaultView;
+  const onDown = (e) => { const pop = doc.getElementById("nodus-lb-colors"); if (pop && !(e.target && e.target.ownerDocument === doc && (pop.contains(e.target) || dot.contains(e.target)))) closeListenBarColors(doc); };
+  const onResize = () => placeListenBar(bar);
+  const clickDocs = readerClickDocs(reader);
+  for (const d of clickDocs) { try { d.addEventListener("mousedown", onDown, true); } catch (x2) {} }
+  win.addEventListener("resize", onResize);
+  bar._unlisten = () => { for (const d of clickDocs) { try { d.removeEventListener("mousedown", onDown, true); } catch (x2) {} } try { win.removeEventListener("resize", onResize); } catch (x2) {} };
+  doc.body.appendChild(bar);
+  placeListenBar(bar);
+  return bar;
+}
+// Other readers' bars follow a move or a reset made in one of them.
+function placeOpenListenBars(except) {
+  for (const r of (Zotero.Reader && Zotero.Reader._readers) || []) {
+    const doc = readerPanelDoc(r), bar = doc && doc.getElementById("nodus-lb");
+    if (bar && bar !== except) placeListenBar(bar);
+  }
+}
+// Every open reader gets the bar while the option is on (unless closed with × until
+// its next reading); with the option off, none has it.
+function syncListenBars() {
+  const on = listenBarEnabled();
+  for (const r of (Zotero.Reader && Zotero.Reader._readers) || []) {
+    const doc = readerPanelDoc(r);
+    if (!doc || !doc.body) continue;
+    const bar = doc.getElementById("nodus-lb");
+    const want = on && !listenBarDismissed.has(readerKeyOf(r));
+    if (!want) { if (bar) removeListenBar(r); continue; }
+    if (!bar) { try { buildListenBar(r, doc); } catch (e) { try { Zotero.logError(e); } catch (x) {} continue; } }
+    refreshListenBar(r);
+  }
+}
+function refreshListenBar(reader) {
+  const doc = reader && readerPanelDoc(reader);
+  const s = listenState(reader);
+  const key = readerKeyOf(reader), active = s.canStop && !s.preparing && s.status !== t("rp.finished");
+  // A reading that starts again brings back a bar closed with ×.
+  const was = listenBarWasActive.get(key);
+  listenBarWasActive.set(key, active);
+  if (active && was === false && listenBarDismissed.delete(key) && listenBarEnabled() && doc && !doc.getElementById("nodus-lb")) { try { buildListenBar(reader, doc); } catch (e) {} }
+  const bar = doc && doc.getElementById("nodus-lb"); if (!bar) return;
+  const play = doc.getElementById("nodus-lb-play");
+  play.disabled = s.preparing;
+  if (play.dataset.icon !== s.playIcon) { play.innerHTML = ico(s.playIcon, 14); play.dataset.icon = s.playIcon; }
+  play.title = s.label + " · " + s.status; play.setAttribute("aria-label", s.label);
+  bar.querySelectorAll(".nd-lb-nav").forEach((b) => { b.disabled = !s.canNavigate; });
+  const set = (id, off) => { const b = doc.getElementById(id); if (b) b.disabled = off; };
+  set("nodus-lb-stop", !s.canStop);
+  set("nodus-lb-mark", !s.canMark); set("nodus-lb-underline", !s.canMark);
+  set("nodus-lb-undo", !listenMarkUndo.length); set("nodus-lb-redo", !listenMarkRedo.length);
+  set("nodus-lb-locate", !s.canNavigate); set("nodus-lb-resume", !s.canResume);
+  const fill = doc.getElementById("nodus-lb-fill"); if (fill) fill.style.width = s.fill + "%";
+  const progress = fill && fill.parentElement; if (progress) progress.title = s.status;
+  const color = NS.getMarkColor ? NS.getMarkColor() : "#ffd400";
+  const dot = doc.getElementById("nodus-lb-dot");
+  if (dot) { dot.firstChild.style.background = color; const name = t("color." + (COLOR_NAMES[color] || "yellow")); dot.title = t("rp.markColor") + ": " + name; dot.setAttribute("aria-label", dot.title); }
+  const pop = doc.getElementById("nodus-lb-colors"); if (pop) renderMarkColors(pop);
+}
+function refreshListenBars() {
+  for (const r of (Zotero.Reader && Zotero.Reader._readers) || []) {
+    try { const doc = readerPanelDoc(r); if (doc && (doc.getElementById("nodus-lb") || listenBarDismissed.has(readerKeyOf(r)))) refreshListenBar(r); } catch (e) {}
+  }
 }
 if (voicePlayer) voicePlayer.onChange(() => refreshReaderPanel());
 // Called by the reader toolbar button (bootstrap.js) directly, not by message: a
@@ -14976,7 +15231,7 @@ function registerNotifier() {
     const observer = {
       notify(event, type) {
         if (event === "select") {
-          if (type === "tab") refreshListenTab();
+          if (type === "tab") { refreshListenTab(); syncListenBars(); setTimeout(syncListenBars, 800); }
           scheduleRefresh(false);
           if (outlineTabOpen()) renderOutlineTab().catch(logOutline);
           if (podcastTabOpen()) renderPodcastTab().catch(logPosters);
