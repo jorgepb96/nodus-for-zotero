@@ -6609,6 +6609,7 @@ async function togglePaperReading(fromParagraph, fromSentence, reader = activeRe
     return;
   }
   paperSession = session;
+  markReaderDoc(session.doc); markReaderDoc(readerPanelDoc(reader));
   session.finished = false;
   session.current = -1;
   // A section read from Outline stops when the next section starts.
@@ -7079,7 +7080,7 @@ function readerPanelDoc(reader) { try { return reader._iframeWindow.document; } 
 function closeReaderPanel(reader) {
   const doc = reader ? readerPanelDoc(reader) : null;
   const panel = doc && doc.getElementById("nodus-rp");
-  if (panel) { if (panel._unlisten) panel._unlisten(); panel.remove(); }
+  if (panel) { try { if (panel._unlisten) panel._unlisten(); } catch (e) {} panel.remove(); }
 }
 // Documents where a click means "outside the balloon": the reader UI itself, the
 // PDF views (pdf.js renders pages in nested iframes, whose clicks never reach the
@@ -7096,7 +7097,9 @@ async function toggleReaderPanel() {
   const reader = activeReader();
   if (!reader) { showToast(t("hl.noReader")); return; }
   const doc = readerPanelDoc(reader); if (!doc) return;
-  if (doc.getElementById("nodus-rp")) { closeReaderPanel(reader); return; }
+  const open = doc.getElementById("nodus-rp");
+  // A balloon left by a sidebar that is gone is replaced, not just closed.
+  if (open) { const leftover = !nodusOwnerAlive(open.dataset.owner); closeReaderPanel(reader); if (!leftover) return; }
   let blocker = voiceBlocker();
   if (!blocker) { await loadVoiceCatalog(false); blocker = voiceBlocker(); }
   if (blocker) { showVoiceSetup(blocker); return; }
@@ -7105,7 +7108,7 @@ async function toggleReaderPanel() {
     const st = doc.createElement("style"); st.id = "nodus-rp-style"; st.textContent = readerPanelCss(); (doc.head || doc.documentElement).appendChild(st);
   }
   const mk = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const panel = mk("div", "nd-rp"); panel.id = "nodus-rp"; panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", t("rp.title"));
+  const panel = mk("div", "nd-rp"); panel.id = "nodus-rp"; panel.dataset.owner = NODUS_OWNER; panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", t("rp.title"));
   const head = mk("div", "nd-rp-head");
   const logo = mk("span", "nd-rp-logo"); logo.innerHTML = ico("volume", 15); head.appendChild(logo);
   head.appendChild(mk("div", "nd-rp-title", t("rp.title")));
@@ -7771,11 +7774,49 @@ function setListenBarEnabled(on) {
 // Readers whose bar was closed with ×, and whether each was reading at the last refresh:
 // the bar comes back when a reading starts there again.
 const listenBarDismissed = new Set();
-// The bar lives in the reader's document but its buttons run this sidebar's code: when
-// the sidebar goes away (an update, a reload, a closed window) the bar must go too, or
-// it stays on screen with buttons that do nothing. Each sidebar marks its bars, removes
-// them when it unloads, and replaces any bar another sidebar left behind.
-const LISTEN_BAR_OWNER = Math.random().toString(36).slice(2) + Date.now().toString(36);
+// What this sidebar puts in a reader (the floating bar, the Listen balloon, the reading's
+// highlights and paragraph speakers, notices) lives in the reader's document but runs
+// this sidebar's code: when the sidebar goes away (an update, a reload, a closed
+// window) it must go too, or it stays on screen with buttons that do nothing. So each
+// sidebar registers itself while it lives, marks what it puts in a reader, takes it all
+// out when it unloads, and clears whatever a sidebar that no longer exists left behind.
+const NODUS_OWNER = Math.random().toString(36).slice(2) + Date.now().toString(36);
+const LISTEN_BAR_OWNER = NODUS_OWNER;
+const NODUS_OWNERS = (() => { try { return Zotero.__nodusSidebarOwners || (Zotero.__nodusSidebarOwners = new Map()); } catch (e) { return new Map(); } })();
+try { NODUS_OWNERS.set(NODUS_OWNER, window); } catch (e) {}
+// Whether the sidebar that made something is still there (a window that was closed or
+// unloaded throws or reports closed). Unmarked things come from an older version.
+function nodusOwnerAlive(id) {
+  if (!id) return false;
+  if (id === NODUS_OWNER) return true;
+  const w = NODUS_OWNERS.get(id);
+  try { return !!w && !w.closed && !!w.document; } catch (e) { return false; }
+}
+function markReaderDoc(doc) { try { if (doc && doc.documentElement) doc.documentElement.setAttribute("data-nodus-owner", NODUS_OWNER); } catch (e) {} }
+// Leftovers in one reader from a sidebar that is gone: its balloon, its bar, and, when
+// this sidebar is not reading there, the reading's highlights, speakers and notice.
+function sweepReaderLeftovers(reader) {
+  const outer = readerPanelDoc(reader);
+  if (!outer) return;
+  const rp = outer.getElementById("nodus-rp");
+  if (rp && !nodusOwnerAlive(rp.dataset.owner)) closeReaderPanel(reader);
+  const bar = outer.getElementById("nodus-lb");
+  if (bar && !nodusOwnerAlive(bar.dataset.owner)) { closeListenBarColors(outer); bar.remove(); }
+  if (paperSessionFor(reader)) return;
+  let swept = false;
+  for (const d of readerClickDocs(reader)) {
+    let id = null; try { id = d.documentElement.getAttribute("data-nodus-owner"); } catch (e) { continue; }
+    if (nodusOwnerAlive(id)) continue;
+    const painted = !!(d.querySelector(".nodus-read-layer, #nodus-read-notice") || id);
+    if (!painted) continue;
+    try { NPR.clearAll(d); } catch (e) {}
+    try { NDR.clear({ doc: d }); } catch (e) {}
+    try { const n = d.getElementById("nodus-read-notice"); if (n) n.remove(); } catch (e) {}
+    try { d.documentElement.removeAttribute("data-nodus-owner"); } catch (e) {}
+    swept = true;
+  }
+  if (swept) { try { NPR.setToolbarState(reader, false, t("voice.readPaper")); } catch (e) {} }
+}
 const listenBarWasActive = new Map();
 function readerKeyOf(reader) { return reader && (reader.tabID || reader._instanceID || reader.itemID); }
 // Where the bar sits, as the fractions of the reader window its centre and its top are
@@ -7928,8 +7969,9 @@ function syncListenBars() {
   for (const r of (Zotero.Reader && Zotero.Reader._readers) || []) {
     const doc = readerPanelDoc(r);
     if (!doc || !doc.body) continue;
-    let bar = doc.getElementById("nodus-lb");
-    if (bar && bar.dataset.owner !== LISTEN_BAR_OWNER) { closeListenBarColors(doc); bar.remove(); bar = null; }
+    try { sweepReaderLeftovers(r); } catch (e) {}
+    const bar = doc.getElementById("nodus-lb");
+    if (bar && bar.dataset.owner !== LISTEN_BAR_OWNER) continue; // another live sidebar's bar
     const want = on && !listenBarDismissed.has(readerKeyOf(r));
     if (!want) { if (bar) removeListenBar(r); continue; }
     if (!bar) { try { buildListenBar(r, doc); } catch (e) { try { Zotero.logError(e); } catch (x) {} continue; } }
@@ -7963,10 +8005,21 @@ function refreshListenBar(reader) {
   const pop = doc.getElementById("nodus-lb-colors"); if (pop) renderMarkColors(pop);
 }
 function removeAllListenBars() {
+  try { stopPaperReading(); } catch (e) {}
+  try { stopAnswerReading(); } catch (e) {}
   for (const r of (Zotero.Reader && Zotero.Reader._readers) || []) {
     try { removeListenBar(r); } catch (e) {}
     try { const doc = readerPanelDoc(r); if (doc && doc.getElementById("nodus-rp")) closeReaderPanel(r); } catch (e) {}
+    for (const d of readerClickDocs(r)) {
+      try {
+        if (d.documentElement.getAttribute("data-nodus-owner") !== NODUS_OWNER) continue;
+        NPR.clearAll(d); NDR.clear({ doc: d });
+        const n = d.getElementById("nodus-read-notice"); if (n) n.remove();
+        d.documentElement.removeAttribute("data-nodus-owner");
+      } catch (e) {}
+    }
   }
+  try { NODUS_OWNERS.delete(NODUS_OWNER); } catch (e) {}
 }
 try { window.addEventListener("unload", removeAllListenBars, { once: true }); } catch (e) {}
 function refreshListenBars() {
