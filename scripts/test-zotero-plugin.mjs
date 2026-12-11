@@ -6487,7 +6487,7 @@ test('outline: the UI is a sidebar tool with its own tab, card, fixed controls a
   assert.match(html, /<footer id="nd-ol-foot" class="nd-ol-foot">[\s\S]{0,220}id="nd-ol-controls"/, 'controls pinned to the bottom');
   assert.match(html, /id="nd-ol-collapse"[^>]*aria-controls="nd-ol-controls"/, 'the controls can be collapsed');
   assert.match(html, /<div id="nd-ol-tree" class="nd-ol-tree" role="tree"/);
-  assert.match(css, /\.nd-outline-panel \{ padding: 0; gap: 0; overflow: hidden; \}/);
+  assert.match(css, /\.nd-outline-panel \{ padding: 0 var\(--nd-sb, 0px\) 0 0; gap: 0; overflow: hidden; \}/);
   assert.match(css, /\.nd-ol-scroll \{ position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto;/, 'the tree scrolls on its own');
   assert.match(css, /\.nd-ol-foot \{\s*position: relative; flex: 0 0 auto;/, 'the controls stay in place');
   assert.match(js, /if \(name === "outline"\) renderOutlineTab\(\)\.catch\(logOutline\);/);
@@ -7523,11 +7523,15 @@ test('notepad: the scope switch, search and list line up with the document card 
   const js = readSource('zotero-plugin/content/sidebar.js');
   assert.match(css, /\.zs-explorer-top \{[^}]*gap: 8px; padding: 10px var\(--zs-inset-end, 12px\) 6px var\(--zs-inset-start, 12px\); \}/);
   assert.match(css, /\.zs-search-row \{[^}]*gap: 8px; padding: 0 var\(--zs-inset-end, 12px\) 8px var\(--zs-inset-start, 12px\); \}/, 'same gap as the row above: the search box ends where the switch does');
-  assert.match(css, /\.zs-list \{[^}]*padding: 2px var\(--zs-inset-end, 12px\) 12px var\(--zs-inset-start, 12px\);/);
-  const sync = js.slice(js.indexOf('function syncNotepadInsets('), js.indexOf('/** bootstrap.js (via the Notepad service)'));
+    const sync = js.slice(js.indexOf('function syncNotepadInsets('), js.indexOf('/** bootstrap.js (via the Notepad service)'));
   assert.match(sync, /html\.style\.setProperty\("--zs-inset-start", Math\.max\(0, Math\.round\(c\.left - f\.left\)\) \+ "px"\);/);
   assert.match(sync, /html\.style\.setProperty\("--zs-inset-end", Math\.max\(0, Math\.round\(f\.right - c\.right\)\) \+ "px"\);/);
   assert.match(js, /frame\.addEventListener\("load", syncNotepadInsets\);/);
+  // The page draws its rows after the frame appears: wait for them, then follow the page.
+  assert.match(sync, /if \(!html\.querySelector\("\.zs-explorer-top"\)\) \{\n\s*if \(!frame\._ndWait\) frame\._ndWait = setTimeout/);
+  assert.match(sync, /new ResizeObserver\(\(\) => syncNotepadInsets\(\)\)\.observe\(html\)/);
+  // The list keeps its scrollbar inside the right inset.
+  assert.match(css, /\.zs-list \{[^}]*scrollbar-gutter: stable; padding: 2px calc\(var\(--zs-inset-end, 12px\) - var\(--zs-sb, 0px\)\) 12px var\(--zs-inset-start, 12px\);/);
   assert.match(js, /watch\.observe\(root\); const card = \$\("#nd-notepad-doc"\); if \(card\) watch\.observe\(card\);/, 'follows resizes of the sidebar and the card');
 });
 
@@ -7561,4 +7565,32 @@ test('listen: an optional floating bar over the document, draggable, one colour 
   for (const key of ['lb.toggle', 'lb.hint', 'lb.title', 'lb.drag', 'lb.close']) {
     assert.equal((js.match(new RegExp(`"${key.replace('.', '\\.')}": "`, 'g')) || []).length, 2, key + ' in English and Spanish');
   }
+});
+
+test('every tab gives the document card the same width: room for the scrollbar is kept everywhere', () => {
+  const css = readSource('zotero-plugin/content/sidebar.css');
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  // Panels that scroll always keep the scrollbar's room, so their width does not depend on their content.
+  assert.match(css, /\n\.nd-panel \{ scrollbar-gutter: stable; \}\n#nd-panel-chat, \.nd-outline-panel, \.nd-notes-panel, \.nd-notepad-panel \{ scrollbar-gutter: auto; \}/);
+  // Panels whose lists scroll inside them leave the same room (--nd-sb, measured).
+  assert.match(css, /#nd-panel-chat \{ padding: 12px calc\(12px \+ var\(--nd-sb, 0px\)\) 12px 12px; overflow: hidden; \}/);
+  assert.match(css, /\.nd-outline-panel \{ padding: 0 var\(--nd-sb, 0px\) 0 0;/);
+  assert.match(css, /\.nd-ol-scroll \{[^}]*margin-inline-end: calc\(-1 \* var\(--nd-sb, 0px\)\); scrollbar-gutter: stable; \}/);
+  assert.match(css, /\.nd-notepad-panel > \.nd-doc-card \{ flex: 0 0 auto; margin-inline: 12px calc\(12px \+ var\(--nd-sb, 0px\)\); \}/);
+  assert.match(js, /function syncScrollbarRoom\(\) \{ try \{ document\.documentElement\.style\.setProperty\("--nd-sb", scrollbarWidth\(document\) \+ "px"\); \} catch \(e\) \{\} \}\nsyncScrollbarRoom\(\);/);
+  assert.match(js, /const w = probe\.offsetWidth - probe\.clientWidth; probe\.remove\(\);/);
+});
+
+test('chat: highlighting an answer that is being read aloud keeps the reading followed', () => {
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  // Highlighting, recolouring and removing all redraw the message body through one function...
+  const rerender = js.slice(js.indexOf('function rerenderChatMessageBody('), js.indexOf('function persistChatHighlights('));
+  assert.match(rerender, /applyChatHighlights\(body, msg\.highlights\);\n {2}followAnswerReading\(body\);/);
+  // ...which rebuilds the reading's plan on the new text and marks the sentence again.
+  const follow = js.slice(js.indexOf('function followAnswerReading('), js.indexOf('function persistChatHighlights('));
+  assert.match(follow, /if \(!session \|\| session\.body !== body \|\| !NDR\) return;/);
+  assert.match(follow, /plan = answerPlan\(body\);/);
+  assert.match(follow, /session\.plan = plan;\n {2}if \(session\.current >= 0\) \{ try \{ NDR\.highlight\(session, session\.current, answerColors\(\)\); \}/);
+  // The reading and the rebuild use the same plan.
+  assert.match(js, /const plan = answerPlan\(body\);\n {2}if \(!plan\.sentences\.length\) return toggleListen/);
 });
