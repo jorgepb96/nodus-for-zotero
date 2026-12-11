@@ -4143,7 +4143,10 @@ test('reader toolbar: Show in Finder, and right-click Hide on every tool', () =>
   const toolId = boot.slice(boot.indexOf('function readerToolId('), boot.indexOf('function setReaderToolHidden('));
   assert.match(toolId, /for \(const \[id, btnId\] of Object\.entries\(READER_TOOLS\)\) if \(btnId === buttonId\) return id;\s*return null;/, 'the Nodus mark and ⋯ are not tools: no menu');
   // The document card: a folder button at its right edge, on every tab's card.
-  assert.match(js, /reveal = el\("button", "nd-doc-reveal"\);[\s\S]{0,200}revealItemFile\(card\._ndDocItem\)[\s\S]{0,120}head\.appendChild\(reveal\);/);
+  assert.match(js, /if \(head && !reveal\) \{ reveal = docRevealButton\(\(\) => card\._ndDocItem\); head\.appendChild\(reveal\); \}/);
+  assert.match(js, /function docRevealButton\(getItem\) \{[\s\S]{0,300}revealItemFile\(getItem\(\)\)/);
+  // The chat's card too, after its status icons.
+  assert.match(js, /head\.appendChild\(icons\);\s*const chatItem = cur\.item;\s*head\.appendChild\(docRevealButton\(\(\) => chatItem\)\);/);
   assert.match(js, /async function revealItemFile\(item\) \{[\s\S]{0,400}getBestAttachment\(\)[\s\S]{0,300}Zotero\.File\.reveal\(path\)/);
   assert.match(css, /\.nd-doc-reveal \{/);
   for (const key of ['doc.revealMac', 'doc.revealWin', 'doc.revealLinux', 'doc.noFile']) {
@@ -7513,4 +7516,17 @@ test('reading API: routes on Zotero\'s local server, closed to web pages; Settin
   for (const key of ['api.title', 'api.enabled', 'api.copyPrompt', 'api.copyToken', 'api.newToken', 'api.newTokenConfirm', 'api.hint', 'api.off']) {
     assert.equal((js.match(new RegExp(`"${key.replace('.', '\\.')}": "`, 'g')) || []).length, 2, key + ' in English and Spanish');
   }
+});
+
+test('notepad: the scope switch, search and list line up with the document card above', () => {
+  const css = readSource('zotero-plugin/notepad/src/notepad.css');
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  assert.match(css, /\.zs-explorer-top \{[^}]*gap: 8px; padding: 10px var\(--zs-inset-end, 12px\) 6px var\(--zs-inset-start, 12px\); \}/);
+  assert.match(css, /\.zs-search-row \{[^}]*gap: 8px; padding: 0 var\(--zs-inset-end, 12px\) 8px var\(--zs-inset-start, 12px\); \}/, 'same gap as the row above: the search box ends where the switch does');
+  assert.match(css, /\.zs-list \{[^}]*padding: 2px var\(--zs-inset-end, 12px\) 12px var\(--zs-inset-start, 12px\);/);
+  const sync = js.slice(js.indexOf('function syncNotepadInsets('), js.indexOf('/** bootstrap.js (via the Notepad service)'));
+  assert.match(sync, /html\.style\.setProperty\("--zs-inset-start", Math\.max\(0, Math\.round\(c\.left - f\.left\)\) \+ "px"\);/);
+  assert.match(sync, /html\.style\.setProperty\("--zs-inset-end", Math\.max\(0, Math\.round\(f\.right - c\.right\)\) \+ "px"\);/);
+  assert.match(js, /frame\.addEventListener\("load", syncNotepadInsets\);/);
+  assert.match(js, /watch\.observe\(root\); const card = \$\("#nd-notepad-doc"\); if \(card\) watch\.observe\(card\);/, 'follows resizes of the sidebar and the card');
 });
