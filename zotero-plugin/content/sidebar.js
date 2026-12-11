@@ -229,7 +229,7 @@ const I18N = {
     "voice.hlTitle": "Highlight while reading a paper", "voice.hlAuto": "Automatic (follows the reader theme)", "voice.hlCustom": "Custom colour", "voice.hlPick": "Choose the colour",
     "voice.hlHint": "The sentence being read is marked in this colour and its paragraph in a lighter tone.",
     "rp.prevPara": "Previous paragraph (Shift+←)", "rp.prevSent": "Previous sentence (←)", "rp.nextSent": "Next sentence (→)", "rp.nextPara": "Next paragraph (Shift+→)",
-    "rp.mark": "Highlight this sentence in the PDF", "rp.marked": "Sentence highlighted.", "rp.options": "Options", "rp.keys": "Space plays or pauses. ← → move by sentence, Shift+← → by paragraph.",
+    "rp.mark": "Highlight this sentence in the PDF", "rp.marked": "Sentence highlighted.", "rp.markUndo": "Undo", "rp.markRedo": "Redo", "rp.options": "Options", "rp.keys": "Space plays or pauses. ← → move by sentence, Shift+← → by paragraph.",
     "rp.title": "Listen mode", "rp.close": "Close", "rp.play": "Read from this page", "rp.pause": "Pause", "rp.resume": "Resume", "rp.stop": "Stop",
     "rp.remember": "Remember where I paused", "rp.rememberHint": "Pausing saves a bookmark at the current sentence. Use Resume from last pause to return to it.", "rp.resumeLast": "Resume from last pause", "rp.finished": "Finished. Press play to read from the current page.",
     "rp.ready": "Press play to read from page {page}.", "rp.preparing": "Preparing the text of the document…", "rp.generating": "Generating the audio…",
@@ -592,7 +592,7 @@ const I18N = {
     "voice.hlTitle": "Resaltado al leer un artículo", "voice.hlAuto": "Automático (según el tema del lector)", "voice.hlCustom": "Color personalizado", "voice.hlPick": "Elige el color",
     "voice.hlHint": "La frase que se lee se marca en este color y su párrafo en un tono más suave.",
     "rp.prevPara": "Párrafo anterior (Mayús+←)", "rp.prevSent": "Frase anterior (←)", "rp.nextSent": "Frase siguiente (→)", "rp.nextPara": "Párrafo siguiente (Mayús+→)",
-    "rp.mark": "Subrayar esta frase en el PDF", "rp.marked": "Frase subrayada.", "rp.options": "Opciones", "rp.keys": "Espacio reproduce o pausa. ← → cambian de frase y Mayús+← → de párrafo.",
+    "rp.mark": "Subrayar esta frase en el PDF", "rp.marked": "Frase subrayada.", "rp.markUndo": "Deshacer", "rp.markRedo": "Rehacer", "rp.options": "Opciones", "rp.keys": "Espacio reproduce o pausa. ← → cambian de frase y Mayús+← → de párrafo.",
     "rp.title": "Modo escucha", "rp.close": "Cerrar", "rp.play": "Leer desde esta página", "rp.pause": "Pausa", "rp.resume": "Continuar", "rp.stop": "Detener",
     "rp.remember": "Recordar dónde pausé", "rp.rememberHint": "Al pausar se guarda un marcapáginas en la frase actual. Para volver a ella, pulsa Reanudar desde la última pausa.", "rp.resumeLast": "Reanudar desde la última pausa", "rp.finished": "Lectura terminada. Pulsa reproducir para leer desde la página actual.",
     "rp.ready": "Pulsa reproducir para leer desde la página {page}.", "rp.preparing": "Preparando el texto del documento…", "rp.generating": "Generando el audio…",
@@ -7241,6 +7241,10 @@ function listenState(reader) {
 }
 
 // ── Listen tab: the balloon's controls in the sidebar ──
+// Stacks of sentence highlights made with "Highlight this sentence" (see
+// markCurrentSentence): undo removes the latest, redo recreates it.
+const listenMarkUndo = [];
+const listenMarkRedo = [];
 function listenTabOpen() { const panel = $("#nd-panel-listen"); return !!(panel && !panel.hidden); }
 let listenTabTimer = null;
 async function renderListenTab() {
@@ -7270,6 +7274,8 @@ function refreshListenTab() {
   play.title = s.label; play.setAttribute("aria-label", s.label);
   $$(".nd-lp-tb").forEach((b) => { b.disabled = !s.canNavigate; });
   const mark = $("#nd-lp-mark"); if (mark) mark.disabled = !s.canMark;
+  const markUndo = $("#nd-lp-mark-undo"); if (markUndo) markUndo.disabled = !listenMarkUndo.length;
+  const markRedo = $("#nd-lp-mark-redo"); if (markRedo) markRedo.disabled = !listenMarkRedo.length;
   const locate = $("#nd-lp-locate"); if (locate) locate.disabled = !s.canNavigate;
   const resume = $("#nd-lp-resume"); if (resume) resume.disabled = !s.canResume;
   const stop = $("#nd-lp-stop"); if (stop) stop.disabled = !s.canStop;
@@ -7294,6 +7300,8 @@ function wireListenTab() {
   });
   on("#nd-lp-stop", () => stopPaperReading(activeReader()));
   on("#nd-lp-mark", () => markCurrentSentence());
+  on("#nd-lp-mark-undo", () => undoListenMark());
+  on("#nd-lp-mark-redo", () => redoListenMark());
   on("#nd-lp-locate", () => goToReadingPoint());
   on("#nd-lp-resume", () => resumePaperReading());
   on("#nd-lp-dict", () => openPronunciationManager());
@@ -7360,16 +7368,50 @@ function goToReadingPoint(reader = activeReader()) {
   try { const tabs = Zotero.getMainWindow().Zotero_Tabs; if (s.reader && s.reader.tabID && tabs.selectedID !== s.reader.tabID) tabs.select(s.reader.tabID); } catch (e) {}
   revealReading(s, true);
 }
+// Undo / redo the sentence highlights made with "Highlight this sentence".
+// Each entry keeps what redo needs to recreate the highlight: the PDF path
+// re-annotates the same spans, the DOM path re-marks the same sentence.
+function pushListenMark(entry) {
+  listenMarkUndo.push(entry);
+  listenMarkRedo.length = 0;
+  refreshListenTab();
+}
+function undoListenMark() {
+  const entry = listenMarkUndo.pop();
+  if (!entry || !NH || !NH.revert) return;
+  try { NH.revert(entry.keys, entry.reader); } catch (e) {}
+  listenMarkRedo.push(entry);
+  showToast(t("hl.reverted"));
+  refreshListenTab();
+}
+function redoListenMark() {
+  const entry = listenMarkRedo.pop();
+  if (!entry || !NH) return;
+  let keys = [];
+  try {
+    keys = entry.kind === "dom"
+      ? (NDR.mark(entry.session, entry.idx, entry.color) || [])
+      : NH.annotateSpans(entry.reader, entry.pages, entry.spans, entry.text, entry.color);
+  } catch (e) {}
+  if (keys && keys.length) {
+    entry.keys = keys;
+    listenMarkUndo.push(entry);
+    showToast(t("hl.redone"));
+  }
+  refreshListenTab();
+}
 function markCurrentSentence(reader = activeReader()) {
   const s = paperSessionFor(reader);
   const cur = s && s.plan && s.plan.sentences[s.current];
+  const color = NS.getMarkColor ? NS.getMarkColor() : "#ffd400";
   if (cur && s.kind === "dom") {
-    if (NDR.mark(s, s.current, NS.getMarkColor ? NS.getMarkColor() : "#ffd400")) NPR.readerNotice(s.reader, t("rp.marked"));
+    const keys = NDR.mark(s, s.current, color);
+    if (keys && keys.length) { pushListenMark({ kind: "dom", session: s, idx: s.current, color, reader: s.reader, keys }); NPR.readerNotice(s.reader, t("rp.marked")); }
     return;
   }
   if (!cur || !NH || !NH.annotateSpans) return;
   const keys = NH.annotateSpans(s.reader, s.pages, cur.spans, cur.text, NS.getMarkColor ? NS.getMarkColor() : "#ffd400");
-  if (keys.length) { NPR.readerNotice(s.reader, t("rp.marked")); }
+  if (keys.length) { pushListenMark({ kind: "pdf", reader: s.reader, pages: s.pages, spans: cur.spans, text: cur.text, color, keys }); NPR.readerNotice(s.reader, t("rp.marked")); }
 }
 // Colour swatches for "highlight this sentence" (Zotero's eight colours). Built in
 // the host's document: the Listen tab or the reader's balloon.
