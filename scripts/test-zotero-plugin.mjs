@@ -16,6 +16,7 @@ import { buildXpi } from './build-zotero-xpi.mjs';
 import { checkReleaseTag, compareVersions, mergeUpdates, notesProblems, validVersion } from './release.mjs';
 import { EMPTY_READING, bookmarkKey, changeProgress, changeStatus, moveInQueue, recordPosition } from '../zotero-plugin/content/reading-state.sys.mjs';
 import { readingText } from '../zotero-plugin/content/reading-strings.sys.mjs';
+import { API_PATH, API_ROUTES, createReadingApi, newToken, registerReadingApi, requestToken, sameToken } from '../zotero-plugin/content/reading-api.sys.mjs';
 import { cleanDefinition, matchesFilter, normalizeFilter, normalizeValue, pruneValue, readSuggestion, sortKey } from '../zotero-plugin/content/custom-properties-model.sys.mjs';
 import { annotationSort, collectDocumentAnnotations, filterAnnotations, searchText } from '../zotero-plugin/content/annotation-data.sys.mjs';
 import { READING_NOTES_STRINGS, groupNotes, headingForRow, readingNotesStrings, sortNotes } from '../zotero-plugin/content/reading-notes.sys.mjs';
@@ -7308,4 +7309,208 @@ test('EPUB citations: the cited passages take the page the reader shows, found i
   assert.match(js, /await labelEpubCitations\(display, controller\.signal\);\n {4}if \(!isCurrentRun\(\)\) return;\n {4}bodyEl\.setAttribute\("data-raw", display\);/, 'before the answer is drawn');
   assert.match(js, /pageLabel: h\.pageLabel, bookPageLabel: h\.bookPageLabel,/, 'kept with the conversation');
   assert.match(readSource('zotero-plugin/content/store.js'), /bookPageLabel: String\(hit && hit\.bookPageLabel \|\| ""\)\.slice\(0, 80\),/);
+});
+
+// A small Zotero and Reading Manager for the Reading API: two libraries, nested
+// collections, a few items with an attachment, queues kept like the real manager.
+function readingApiWorld() {
+  const items = new Map();
+  const addItem = (id, libraryID, key, title, extra = {}) => {
+    const item = { id, libraryID, key, itemType: 'journalArticle', firstCreator: extra.creator || 'Author', collections: extra.collections || [], deleted: false,
+      parentItemID: extra.parent || null, getField: (f) => (f === 'title' ? title : f === 'date' ? (extra.date || '1955-01-01') : ''),
+      isRegularItem: () => !extra.parent, isAttachment: () => !!extra.parent, isFileAttachment: () => !!extra.parent,
+      inCollection: (cid) => (extra.collections || []).includes(cid) };
+    items.set(id, item); return item;
+  };
+  addItem(1, 1, 'AAAAAAAA', 'Los años cincuenta', { collections: [10], creator: 'Arco Blanco', date: '2020' });
+  addItem(2, 1, 'BBBBBBBB', 'A Spanish way of life', { collections: [10, 11] });
+  addItem(3, 1, 'CCCCCCCC', 'La España del desarrollismo', { collections: [11] });
+  addItem(4, 1, 'DDDDDDDD', 'Anexo PDF', { parent: 2 });
+  addItem(5, 2, 'EEEEEEEE', 'Group paper', {});
+  for (const it of items.values()) if (it.parentItemID) it.parentItem = items.get(it.parentItemID);
+  const collections = [
+    { id: 10, libraryID: 1, key: 'COLLAAAA', name: 'Franquismo', parentKey: null },
+    { id: 11, libraryID: 1, key: 'COLLBBBB', name: 'Consumo', parentKey: 'COLLAAAA' },
+    { id: 12, libraryID: 1, key: 'COLLCCCC', name: 'Consumo', parentKey: null },
+  ];
+  const Zotero = {
+    Libraries: { userLibraryID: 1, getAll: () => [{ libraryID: 1, name: 'My Library', libraryType: 'user' }, { libraryID: 2, name: 'Group', libraryType: 'group' }, { libraryID: 3, name: 'Feed', libraryType: 'feed' }] },
+    Items: {
+      get: (id) => items.get(id) || null,
+      getByLibraryAndKey: (lib, key) => [...items.values()].find((i) => i.libraryID === lib && i.key === key) || null,
+      getAsync: async (ids) => ids.map((id) => items.get(id)).filter(Boolean),
+    },
+    Collections: {
+      getByLibrary: (lib) => collections.filter((c) => c.libraryID === lib),
+      getByLibraryAndKey: (lib, key) => collections.find((c) => c.libraryID === lib && c.key === key) || null,
+    },
+    Search: class { constructor() { this.conditions = []; } addCondition(...c) { this.conditions.push(c); }
+      async search() { const q = this.conditions.find((c) => c[0] === 'quicksearch-titleCreatorYear')[2].toLowerCase();
+        const col = this.conditions.find((c) => c[0] === 'collection');
+        return [...items.values()].filter((i) => i.libraryID === this.libraryID && !i.parentItemID && (i.getField('title').toLowerCase().includes(q) || i.firstCreator.toLowerCase().includes(q))
+          && (!col || i.collections.includes(collections.find((c) => c.key === col[2]).id))).map((i) => i.id); } },
+    logError: () => {},
+  };
+  const queues = {}, records = {}, history = [];
+  const keyOf = (i) => i.libraryID + ':' + i.key;
+  const itemFor = (key) => { const [lib, k] = key.split(':'); return Zotero.Items.getByLibraryAndKey(Number(lib), k); };
+  const reference = (item, child) => { if (!item || item.deleted) return null; if (child && item.parentItemID) item = item.parentItem; return item && item.isRegularItem() ? item : null; };
+  const allowed = (scope, item) => !!(scope && reference(item) && scope.libraryID === item.libraryID && (!scope.collection || item.inCollection(scope.collection.id)));
+  const manager = {
+    enabled: true, reference, allowed, itemFor,
+    globalScope: (lib) => ({ id: lib + ':library', libraryID: lib }),
+    getQueue: (scope) => { const order = (queues[scope.id] || []).filter((k) => allowed(scope, itemFor(k))); return { order, positions: new Map(order.map((k, i) => [k, i + 1])) }; },
+    getRecord: (key) => records[key] || { status: 'unstarted', progress: 0 },
+    async replaceQueue(scope, next, expected) {
+      const cur = this.getQueue(scope).order;
+      if (cur.length !== expected.length || cur.some((k, i) => k !== expected[i])) return false;
+      history.push({ id: scope.id, order: queues[scope.id] || [] });
+      queues[scope.id] = [...new Set(next)].filter((k) => allowed(scope, itemFor(k)));
+      return true;
+    },
+    setStatus(list, status) { for (const i of list) records[keyOf(i)] = { status, progress: status === 'read' ? 100 : 0 }; },
+    setProgress(list, progress) { for (const i of list) records[keyOf(i)] = { ...this.getRecord(keyOf(i)), progress: Math.round(progress) }; },
+    get canUndo() { return history.length > 0; },
+    undo() { const h = history.pop(); queues[h.id] = h.order; },
+  };
+  const token = 'a'.repeat(64);
+  const api = createReadingApi({ Zotero, manager, getToken: () => token, version: '5.26.6' });
+  const auth = { authorization: 'Bearer ' + token };
+  const call = async (method, path, { query = '', data, headers = auth } = {}) => {
+    const res = await api.handle({ method, path, searchParams: new URLSearchParams(query), headers, data });
+    return { status: res.status, body: res.type.startsWith('application/json') ? JSON.parse(res.body) : res.body };
+  };
+  return { Zotero, manager, queues, records, call, token };
+}
+
+test('reading API: only callers with the token; /help is open and documents every route', async () => {
+  const { call, token } = readingApiWorld();
+  assert.equal((await call('GET', '/queue', { headers: {} })).status, 401);
+  assert.equal((await call('GET', '/queue', { headers: { authorization: 'Bearer ' + 'b'.repeat(64) } })).status, 401);
+  assert.equal((await call('GET', '/queue', { headers: { 'x-nodus-token': token } })).status, 200, 'X-Nodus-Token works too');
+  const help = await call('GET', '/help', { headers: {} });
+  assert.equal(help.status, 200);
+  for (const route of ['/collections', '/search', '/queue', '/status', '/undo']) assert.ok(help.body.includes(API_PATH + route), route + ' is documented');
+  for (const action of ['"add"', '"remove"', '"move"', '"set"', '"clear"']) assert.ok(help.body.includes(action), action + ' is documented');
+  const root = await call('GET', '');
+  assert.equal(root.status, 200);
+  assert.deepEqual(root.body.libraries.map((l) => l.libraryID), [1, 2], 'user and group libraries, no feeds');
+  assert.equal(sameToken('abc', 'abc'), true);
+  assert.equal(sameToken('abc', 'abd'), false);
+  assert.equal(sameToken('', ''), false, 'an empty token never matches');
+  assert.equal(requestToken({ authorization: 'bearer XYZ ' }), 'XYZ');
+  assert.match(newToken(), /^[0-9a-f]{64}$/);
+  assert.notEqual(newToken(), newToken());
+  // Without Web Crypto it falls back to the platform; nothing usable at all is an error, never "".
+  globalThis.Services = { uuid: { generateUUID: () => '{' + newToken().slice(0, 8) + '-' + newToken().slice(0, 4) + '-4' + newToken().slice(0, 3) + '-8' + newToken().slice(0, 3) + '-' + newToken().slice(0, 12) + '}' } };
+  try {
+    assert.match(newToken(null), /^[0-9a-f]{64}$/, 'two UUIDs from the secure generator');
+    assert.match(newToken({ getRandomValues: () => undefined }), /^[0-9a-f]{64}$/, 'a source that returns nothing is skipped');
+  }
+  finally { delete globalThis.Services; }
+  assert.throws(() => newToken(null), /No secure random source/);
+});
+
+test('reading API: add, move, remove, set and clear, in the general queue or a collection\'s', async () => {
+  const { call, queues } = readingApiWorld();
+  let res = await call('POST', '/queue', { data: { action: 'add', items: ['AAAAAAAA', 'BBBBBBBB', '3'] } });
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.items.map((i) => [i.position, i.key]), [[1, 'AAAAAAAA'], [2, 'BBBBBBBB'], [3, 'CCCCCCCC']], 'by key or by numeric id');
+  assert.deepEqual(res.body.scope, { type: 'library', libraryID: 1 });
+  assert.equal(res.body.items[0].title, 'Los años cincuenta');
+  assert.equal(res.body.items[0].year, '2020');
+  res = await call('POST', '/queue', { data: { action: 'move', items: ['CCCCCCCC'], position: 'start' } });
+  assert.deepEqual(res.body.items.map((i) => i.key), ['CCCCCCCC', 'AAAAAAAA', 'BBBBBBBB']);
+  res = await call('POST', '/queue', { data: { action: 'remove', items: ['1:AAAAAAAA'] } });
+  assert.deepEqual(res.body.items.map((i) => i.key), ['CCCCCCCC', 'BBBBBBBB'], '"libraryID:KEY" too');
+  res = await call('POST', '/queue', { data: { action: 'add', items: ['DDDDDDDD'], position: 1 } });
+  assert.deepEqual(res.body.items.map((i) => i.key), ['BBBBBBBB', 'CCCCCCCC'], 'an attachment stands for its parent, already queued: moved to the place asked');
+  res = await call('POST', '/queue', { data: { action: 'set', items: ['AAAAAAAA', 'CCCCCCCC'] } });
+  assert.deepEqual(res.body.items.map((i) => i.key), ['AAAAAAAA', 'CCCCCCCC']);
+  // A collection's queue, by name, by path or by key; it is separate from the general one.
+  res = await call('POST', '/queue', { data: { collection: 'Franquismo', action: 'add', items: ['BBBBBBBB', 'AAAAAAAA'] } });
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.scope.collection, { key: 'COLLAAAA', name: 'Franquismo', path: 'Franquismo' });
+  assert.deepEqual(queues['1:collection:COLLAAAA'], ['1:BBBBBBBB', '1:AAAAAAAA']);
+  assert.deepEqual(queues['1:library'], ['1:AAAAAAAA', '1:CCCCCCCC'], 'the general queue is untouched');
+  assert.equal((await call('GET', '/queue', { query: 'collection=Consumo' })).body.error, 'collection_ambiguous', 'two collections share the name');
+  res = await call('GET', '/queue', { query: 'collection=Franquismo / Consumo' });
+  assert.equal(res.status, 200, 'a path picks one');
+  assert.equal(res.body.scope.collection.key, 'COLLBBBB');
+  res = await call('POST', '/queue', { data: { collection: 'COLLBBBB', action: 'add', items: ['AAAAAAAA'] } });
+  assert.equal(res.status, 422);
+  assert.equal(res.body.error, 'item_outside_scope', 'only items of the collection join its queue');
+  res = await call('POST', '/queue', { data: { collection: 'Franquismo', action: 'clear' } });
+  assert.deepEqual(res.body.items, []);
+  // Wrong input says what is wrong.
+  assert.equal((await call('POST', '/queue', { data: { action: 'add', items: ['ZZZZZZZZ'] } })).body.error, 'item_not_found');
+  assert.equal((await call('POST', '/queue', { data: { action: 'shuffle', items: ['AAAAAAAA'] } })).body.error, 'bad_action');
+  assert.equal((await call('POST', '/queue', { data: { action: 'move', items: ['BBBBBBBB'], position: 1 } })).body.error, 'item_not_queued');
+  assert.equal((await call('POST', '/queue', { data: { action: 'add', items: [] } })).body.error, 'items_required');
+  assert.equal((await call('GET', '/queue', { query: 'library=9' })).body.error, 'library_not_found');
+  assert.equal((await call('DELETE', '/queue')).status, 405);
+});
+
+test('reading API: a stale "expected" changes nothing; undo, status, search and collections', async () => {
+  const { call, queues, records, manager } = readingApiWorld();
+  const first = await call('POST', '/queue', { data: { action: 'add', items: ['AAAAAAAA', 'BBBBBBBB'] } });
+  const read = await call('GET', '/queue');
+  assert.deepEqual(read.body.expected, ['1:AAAAAAAA', '1:BBBBBBBB']);
+  assert.deepEqual(first.body.expected, read.body.expected);
+  await call('POST', '/queue', { data: { action: 'remove', items: ['BBBBBBBB'] } });
+  const stale = await call('POST', '/queue', { data: { action: 'add', items: ['CCCCCCCC'], expected: read.body.expected } });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.error, 'queue_changed');
+  assert.deepEqual(queues['1:library'], ['1:AAAAAAAA']);
+  assert.equal((await call('POST', '/undo')).status, 200);
+  assert.deepEqual(queues['1:library'], ['1:AAAAAAAA', '1:BBBBBBBB'], 'undo goes through the manager\'s history');
+  let res = await call('POST', '/status', { data: { items: ['AAAAAAAA'], status: 'read' } });
+  assert.equal(res.status, 200);
+  assert.deepEqual(records['1:AAAAAAAA'], { status: 'read', progress: 100 });
+  res = await call('POST', '/status', { data: { items: ['BBBBBBBB'], progress: 40 } });
+  assert.equal(res.body.items[0].progress, 40);
+  assert.equal((await call('POST', '/status', { data: { items: ['BBBBBBBB'], status: 'done' } })).body.error, 'bad_status');
+  assert.equal((await call('POST', '/status', { data: { items: ['BBBBBBBB'], progress: 140 } })).body.error, 'bad_progress');
+  res = await call('GET', '/search', { query: 'q=españa' });
+  assert.deepEqual(res.body.items.map((i) => [i.key, i.queuePosition]), [['CCCCCCCC', null]]);
+  res = await call('GET', '/search', { query: 'q=spanish&collection=COLLBBBB' });
+  assert.deepEqual(res.body.items.map((i) => i.key), ['BBBBBBBB']);
+  assert.equal((await call('GET', '/search')).body.error, 'query_required');
+  res = await call('GET', '/collections');
+  assert.deepEqual(res.body.collections.map((c) => c.path), ['Consumo', 'Franquismo', 'Franquismo / Consumo']);
+  assert.equal(res.body.libraryQueueLength, 2);
+  manager.enabled = false;
+  assert.equal((await call('GET', '/queue')).body.error, 'reading_disabled');
+});
+
+test('reading API: routes on Zotero\'s local server, closed to web pages; Settings hands out the token', async () => {
+  const endpoints = {};
+  const Zotero = { Server: { Endpoints: endpoints }, Prefs: { get: () => 23119 } };
+  const calls = [];
+  const off = registerReadingApi(Zotero, { handle: async (req) => { calls.push(req); return { status: 200, type: 'text/plain', body: 'ok' }; } });
+  assert.deepEqual(Object.keys(endpoints).sort(), API_ROUTES.map((r) => API_PATH + r).sort());
+  const Endpoint = endpoints[API_PATH + '/queue'];
+  const proto = Endpoint.prototype;
+  assert.equal(proto.allowRequestsFromUnsafeWebContent, false, 'Zotero keeps refusing browser requests');
+  assert.equal(proto.permitBookmarklet, false);
+  assert.deepEqual(proto.supportedDataTypes, ['application/json']);
+  assert.equal(proto.init.length, 1, 'the one-argument form, which receives headers');
+  assert.deepEqual(await new Endpoint().init({ method: 'GET', searchParams: new URLSearchParams(), headers: { authorization: 'x' }, data: null }), [200, 'text/plain', 'ok']);
+  assert.equal(calls[0].path, '/queue');
+  off();
+  assert.deepEqual(Object.keys(endpoints), []);
+  const boot = readSource('zotero-plugin/bootstrap.js');
+  assert.match(boot, /if \(!Zotero\.Prefs\.get\("nodus\.api\.token"\)\) Zotero\.Prefs\.set\("nodus\.api\.token", RA\.newToken\(\)\);/);
+  assert.match(boot, /Zotero\.Prefs\.get\("nodus\.api\.enabled"\) === false \? null : RA\.registerReadingApi\(Zotero, api\)/, 'on unless turned off');
+  assert.match(boot, /registerObserver\("nodus\.api\.enabled", sync\)/);
+  assert.match(boot, /Nodus\.readingApiOff\?\.\(\); \} catch \(e\) \{ Zotero\.logError\(e\); \}/, 'shutdown takes the routes off');
+  const html = readSource('zotero-plugin/content/sidebar.html');
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  assert.match(html, /id="nd-reading-settings">[\s\S]*?<\/div>\s*<\/div>\s*<div class="nd-set-row" id="nd-api-row">/, 'right after the Reading Manager settings');
+  for (const id of ['nd-api-enable', 'nd-api-url', 'nd-api-token', 'nd-api-copy-prompt', 'nd-api-copy-token', 'nd-api-new-token']) assert.ok(html.includes('id="' + id + '"'), id);
+  assert.match(js, /\$\("#nd-api-token"\)\.textContent = token \? token\.slice\(0, 6\) \+ "…" \+ token\.slice\(-4\) : "—";/, 'the token is never shown whole');
+  assert.match(js, /"Start with: curl -s " \+ base \+ "\/help/);
+  for (const key of ['api.title', 'api.enabled', 'api.copyPrompt', 'api.copyToken', 'api.newToken', 'api.newTokenConfirm', 'api.hint', 'api.off']) {
+    assert.equal((js.match(new RegExp(`"${key.replace('.', '\\.')}": "`, 'g')) || []).length, 2, key + ' in English and Spanish');
+  }
 });

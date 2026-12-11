@@ -1148,6 +1148,10 @@ button.nd-conn--checking { cursor: progress; opacity: 0.8; }
 .nd-accent-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .nd-accent-tools input[type="color"] { width: 34px; height: 26px; padding: 0 2px; border: 1px solid var(--nd-border); border-radius: 7px; background: var(--nd-bg); cursor: pointer; }
 .nd-accent-tools .nd-btn-ghost { min-height: 26px; }
+/* Settings → Local API */
+.nd-api-field { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; min-width: 0; }
+.nd-api-key { flex: 0 0 auto; min-width: 64px; color: var(--nd-muted); font-size: 12px; }
+.nd-api-value { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-size: 12px; user-select: all; }
 
 /* ── Posters tab ── */
 .nd-posters-panel { display: flex; flex-direction: column; gap: 12px; padding: 12px; overflow-y: auto; }

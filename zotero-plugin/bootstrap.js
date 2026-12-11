@@ -159,6 +159,19 @@ async function startup({ version, rootURI, resourceURI }) {
     Nodus.readingManager = importNodusModule("reading-manager.sys.mjs").ReadingManager;
     await Nodus.readingManager.start({ pluginID: PLUGIN_ID });
   } catch (e) { Zotero.logError(e); }
+  // Local Reading API: AI agents and scripts outside Zotero read and change the queue
+  // through Zotero's local server, with the token from Settings → Local API.
+  try {
+    const RA = importNodusModule("reading-api.sys.mjs");
+    if (!Zotero.Prefs.get("nodus.api.token")) Zotero.Prefs.set("nodus.api.token", RA.newToken());
+    const api = RA.createReadingApi({ Zotero, manager: Nodus.readingManager, getToken: () => Zotero.Prefs.get("nodus.api.token") || "", version });
+    const sync = () => {
+      try { Nodus.readingApiOff?.(); } catch (e) {}
+      Nodus.readingApiOff = Zotero.Prefs.get("nodus.api.enabled") === false ? null : RA.registerReadingApi(Zotero, api);
+    };
+    sync();
+    Nodus.readingApiObserver = Zotero.Prefs.registerObserver("nodus.api.enabled", sync);
+  } catch (e) { Zotero.logError(e); }
   try {
     const { createPropertyAI } = importNodusModule("custom-properties-ai.sys.mjs");
     Nodus.customProperties = importNodusModule("custom-properties.sys.mjs").CustomProperties;
@@ -303,6 +316,8 @@ async function shutdown(data, reason) {
   // and Zotero awaits this promise before finishing application shutdown.
   try { await Nodus.customProperties?.shutdown(); } catch (e) { Zotero.logError(e); }
   Nodus.customProperties = null;
+  try { if (Nodus.readingApiObserver) Zotero.Prefs.unregisterObserver(Nodus.readingApiObserver); Nodus.readingApiOff?.(); } catch (e) { Zotero.logError(e); }
+  Nodus.readingApiOff = Nodus.readingApiObserver = null;
   try { await Nodus.readingManager?.shutdown(); } catch (e) { Zotero.logError(e); }
   Nodus.readingManager = null;
   if (Nodus.databases) await Nodus.databases.shutdown();

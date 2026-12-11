@@ -772,6 +772,18 @@
             <label><input id="nd-reading-remove" type="checkbox" /> <span data-i18n="reading.removeRead"></span></label>
             <div class="nd-set-hint" data-i18n="reading.local"></div>
           </div>
+          <div class="nd-set-row" id="nd-api-row">
+            <div class="nd-set-label" data-i18n="api.title">Local API for AI agents</div>
+            <label><input id="nd-api-enable" type="checkbox" /> <span data-i18n="api.enabled">Let AI agents and scripts on this computer manage the reading queue</span></label>
+            <div class="nd-api-field"><span class="nd-api-key" data-i18n="api.url">Address</span><code id="nd-api-url" class="nd-api-value"></code></div>
+            <div class="nd-api-field"><span class="nd-api-key" data-i18n="api.token">Token</span><code id="nd-api-token" class="nd-api-value"></code></div>
+            <div class="nd-accent-tools">
+              <button id="nd-api-copy-prompt" class="nd-btn-ghost" type="button" data-i18n="api.copyPrompt">Copy instructions for an AI</button>
+              <button id="nd-api-copy-token" class="nd-btn-ghost" type="button" data-i18n="api.copyToken">Copy token</button>
+              <button id="nd-api-new-token" class="nd-btn-ghost" type="button" data-i18n="api.newToken">New token</button>
+            </div>
+            <div class="nd-set-hint" data-i18n="api.hint">Paste the instructions into Claude Code, Codex or any agent that can run commands: it can then list, add, remove and reorder items in the general queue or a collection's, and change their status. Only programs with the token get in; web pages never do. A new token locks out every agent that had the old one.</div>
+          </div>
           <div class="nd-set-row">
             <div class="nd-set-label" data-i18n="update.title">Updates</div>
             <div class="nd-set-text" data-i18n="update.manualDesc">Install updates with Zotero's official plugin manager.</div>

@@ -151,7 +151,7 @@ const I18N = {
     "source.label": "Sources", "source.title": "Choose exactly which Zotero sources chat may use",
     "source.current": "Current document", "source.selection": "Selected items", "source.collection": "Current collection + subcollections", "source.library": "Indexed library",
     "mini.title": "Reading the answer", "mini.sentence": "Sentence {n} of {total}", "mini.stop": "Stop and close",
-    "rp.markShort": "Highlight", "rp.underlineShort": "Underline", "rp.underline": "Underline this sentence in the PDF", "rp.underlined": "Sentence underlined.", "doc.revealMac": "Show in Finder", "doc.revealWin": "Show in File Explorer", "doc.revealLinux": "Show in folder", "doc.noFile": "This document has no file on this computer.", "rtb.reveal": "Show the file", "rp.locate": "Scroll the document back to the sentence being read", "rp.locateShort": "Go to current position", "rp.markColor": "Highlight and underline colour",
+    "api.title": "Local API for AI agents", "api.enabled": "Let AI agents and scripts on this computer manage the reading queue", "api.url": "Address", "api.token": "Token", "api.copyPrompt": "Copy instructions for an AI", "api.copyToken": "Copy token", "api.newToken": "New token", "api.copied": "Copied. Paste it into your AI agent.", "api.newTokenConfirm": "Make a new token? Agents that have the current one will stop getting in.", "api.newTokenDone": "New token ready.", "api.off": "Off", "api.hint": "Paste the instructions into Claude Code, Codex or any agent that can run commands: it can then list, add, remove and reorder items in the general queue or a collection's, and change their status. Only programs with the token get in; web pages never do. A new token locks out every agent that had the old one.", "rp.markShort": "Highlight", "rp.underlineShort": "Underline", "rp.underline": "Underline this sentence in the PDF", "rp.underlined": "Sentence underlined.", "doc.revealMac": "Show in Finder", "doc.revealWin": "Show in File Explorer", "doc.revealLinux": "Show in folder", "doc.noFile": "This document has no file on this computer.", "rtb.reveal": "Show the file", "rp.locate": "Scroll the document back to the sentence being read", "rp.locateShort": "Go to current position", "rp.markColor": "Highlight and underline colour",
     "color.yellow": "Yellow", "color.red": "Red", "color.green": "Green", "color.blue": "Blue", "color.purple": "Purple", "color.magenta": "Magenta", "color.orange": "Orange", "color.gray": "Grey",
     "lv.title": "Local voice models", "lv.desc": "Download and manage voices that run on this computer, without Nodus Research.",
     "lv.name.kokoro-82m-int8": "Kokoro 82M · int8", "lv.name.phonon-31m-en": "Phonon S · 31M · English", "lv.name.phonon-40m-es": "Phonon · 40M · Spanish", "lv.name.pocket-tts-6l": "Pocket TTS · multilingual · 6 layers", "lv.engineLocal": "Standalone mode: answers and documents are read with the models below, on this computer. Nodus Research is not needed.", "lv.engineNodus": "Linked mode: voices come from Nodus Research, which must be open. The models below are used in Standalone mode.",
@@ -514,7 +514,7 @@ const I18N = {
     "source.label": "Fuentes", "source.title": "Elige exactamente qué fuentes de Zotero puede usar el chat",
     "source.current": "Documento actual", "source.selection": "Ítems seleccionados", "source.collection": "Colección actual + subcolecciones", "source.library": "Biblioteca indexada",
     "mini.title": "Leyendo la respuesta", "mini.sentence": "Frase {n} de {total}", "mini.stop": "Detener y cerrar",
-    "rp.markShort": "Resaltar", "rp.underlineShort": "Subrayar", "rp.underline": "Subrayar esta frase en el PDF", "rp.underlined": "Frase subrayada.", "doc.revealMac": "Mostrar en Finder", "doc.revealWin": "Mostrar en el Explorador de archivos", "doc.revealLinux": "Mostrar en la carpeta", "doc.noFile": "Este documento no tiene un archivo en este ordenador.", "rtb.reveal": "Mostrar el archivo", "rp.locate": "Volver en el documento a la frase que se está leyendo", "rp.locateShort": "Ir al punto actual", "rp.markColor": "Color del resaltado y el subrayado",
+    "api.title": "API local para agentes de IA", "api.enabled": "Dejar que agentes de IA y scripts de este ordenador gestionen la cola de lectura", "api.url": "Dirección", "api.token": "Token", "api.copyPrompt": "Copiar instrucciones para una IA", "api.copyToken": "Copiar token", "api.newToken": "Nuevo token", "api.copied": "Copiado. Pégalo en tu agente de IA.", "api.newTokenConfirm": "¿Crear un token nuevo? Los agentes que tengan el actual dejarán de poder entrar.", "api.newTokenDone": "Token nuevo listo.", "api.off": "Desactivada", "api.hint": "Pega las instrucciones en Claude Code, Codex o cualquier agente que pueda ejecutar órdenes: podrá ver, añadir, quitar y reordenar elementos en la cola general o en la de una colección, y cambiar su estado. Solo entran los programas con el token; las páginas web nunca. Un token nuevo deja fuera a todos los agentes que tenían el anterior.", "rp.markShort": "Resaltar", "rp.underlineShort": "Subrayar", "rp.underline": "Subrayar esta frase en el PDF", "rp.underlined": "Frase subrayada.", "doc.revealMac": "Mostrar en Finder", "doc.revealWin": "Mostrar en el Explorador de archivos", "doc.revealLinux": "Mostrar en la carpeta", "doc.noFile": "Este documento no tiene un archivo en este ordenador.", "rtb.reveal": "Mostrar el archivo", "rp.locate": "Volver en el documento a la frase que se está leyendo", "rp.locateShort": "Ir al punto actual", "rp.markColor": "Color del resaltado y el subrayado",
     "color.yellow": "Amarillo", "color.red": "Rojo", "color.green": "Verde", "color.blue": "Azul", "color.purple": "Morado", "color.magenta": "Magenta", "color.orange": "Naranja", "color.gray": "Gris",
     "lv.title": "Modelos de voz locales", "lv.desc": "Descarga y gestiona voces que funcionan en este ordenador, sin Nodus Research.",
     "lv.name.kokoro-82m-int8": "Kokoro 82M · int8", "lv.name.phonon-31m-en": "Phonon S · 31M · inglés", "lv.name.phonon-40m-es": "Phonon · 40M · español", "lv.name.pocket-tts-6l": "Pocket TTS · multilingüe · 6 capas", "lv.engineLocal": "Modo autónomo: las respuestas y los documentos se leen con los modelos de abajo, en este ordenador. No hace falta Nodus Research.", "lv.engineNodus": "Modo vinculado: las voces vienen de Nodus Research, que debe estar abierto. Los modelos de abajo se usan en modo autónomo.",
@@ -2415,6 +2415,55 @@ function wireReadingTags() {
   });
   menu.addEventListener("click", (event) => event.stopPropagation());
   renderChips();
+}
+// Settings → Local API: the Reading API (reading-api.sys.mjs) that AI agents outside
+// Zotero use through Zotero's local server, with the token kept in a pref.
+function localApiAddress() {
+  let port = 23119;
+  try { port = Number(Zotero.Prefs.get("httpServer.port")) || 23119; } catch (e) {}
+  return "http://127.0.0.1:" + port + "/nodus/reading";
+}
+function localApiPrompt() {
+  const base = localApiAddress();
+  let token = "";
+  try { token = Zotero.Prefs.get("nodus.api.token") || ""; } catch (e) {}
+  return [
+    "You can manage my Zotero reading queue through the Nodus for Zotero Reading API, a local HTTP API (Zotero must be open).",
+    "Base URL: " + base,
+    "Token: " + token,
+    "Send the header \"Authorization: Bearer <token>\" on every request, and \"Content-Type: application/json\" with JSON bodies.",
+    "Start with: curl -s " + base + "/help  (the full guide: routes, actions, examples).",
+    "Each library has a general queue and each collection its own: pass \"collection\" (key or exact name) to work on a collection's queue, leave it out for the general one.",
+    "Find items with GET /search?q=…, read a queue with GET /queue, and change it with POST /queue (add, remove, move, set, clear). Tell me what you changed; POST /undo reverts the latest change.",
+  ].join("\n");
+}
+function wireLocalApi() {
+  const row = $("#nd-api-row");
+  if (!row) return;
+  const enable = $("#nd-api-enable");
+  const paint = () => {
+    let on = true, token = "";
+    try { on = Zotero.Prefs.get("nodus.api.enabled") !== false; token = Zotero.Prefs.get("nodus.api.token") || ""; } catch (e) {}
+    enable.checked = on;
+    $("#nd-api-url").textContent = on ? localApiAddress() : t("api.off");
+    // Only the ends of the token show; the copy buttons carry it whole.
+    $("#nd-api-token").textContent = token ? token.slice(0, 6) + "…" + token.slice(-4) : "—";
+    for (const id of ["#nd-api-copy-prompt", "#nd-api-copy-token", "#nd-api-new-token"]) $(id).disabled = !on || !token;
+  };
+  enable.onchange = () => { try { Zotero.Prefs.set("nodus.api.enabled", enable.checked); } catch (e) {} paint(); };
+  $("#nd-api-copy-prompt").onclick = () => { if (copyToClipboard(localApiPrompt())) showToast(t("api.copied")); };
+  $("#nd-api-copy-token").onclick = () => {
+    let token = ""; try { token = Zotero.Prefs.get("nodus.api.token") || ""; } catch (e) {}
+    if (token && copyToClipboard(token)) showToast(t("api.copied"));
+  };
+  $("#nd-api-new-token").onclick = async () => {
+    if (!(await showConfirm(t("api.newTokenConfirm"), t("api.newToken")))) return;
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    try { Zotero.Prefs.set("nodus.api.token", Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")); } catch (e) {}
+    paint();
+    showToast(t("api.newTokenDone"));
+  };
+  paint();
 }
 function wireReadingManager() {
   const settings = $("#nd-reading-settings");
@@ -14603,6 +14652,7 @@ function wire() {
   wireVoice();
   wireListenTab();
   wireReadingManager();
+  wireLocalApi();
   wireScreens();
   wireLocalVoices();
   wireAccent();
