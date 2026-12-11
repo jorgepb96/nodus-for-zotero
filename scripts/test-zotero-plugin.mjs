@@ -3107,6 +3107,11 @@ test('paper reader: the voice says Spanish centuries as numbers and reads past p
   for (const keep of ['un siglo largo', 'el siglo 11 de la era', 'siglo civil', 'los tiempos modernos- podían coexistir', 'NaCl y Cl en 33 cl de agua', 'el 3,5 por ciento']) assert.equal(say(keep), keep);
   assert.equal(say('construido por cl vecino en l859 para su hija lnés'), 'construido por el vecino en 1859 para su hija Inés');
   assert.equal(say('los vecinos,se vieron'), 'los vecinos, se vieron');
+  // Apple's OCR reads Spanish ñ as ń or ň ("Espańa", "aňos"); "El" as "EI".
+  assert.equal(say('esta es la Espańa de Franco y los aňos de la Ńapa'), 'esta es la España de Franco y los años de la Ñapa');
+  assert.equal(say('los an\u0301os de la Espan\u0301a de Franco'), 'los años de la España de Franco', 'the acute may come as a combining mark');
+  assert.equal(say('EI libro fue consecuencia del viaje del periodista a España'), 'El libro fue consecuencia del viaje del periodista a España');
+  for (const keep of ['Dzień dobry, jesień w mieście', 'EI scores and the EI of a firm']) assert.equal(say(keep), keep, 'other languages keep their letters');
   assert.match(readSource('zotero-plugin/content/sidebar.js'), /NVoice\.applyPronunciations\(String\(text \|\| ""\), rules\) : String\(text \|\| ""\);\n {2}const spoken = NPR && NPR\.speechText \? NPR\.speechText\(said\) : said;/, 'every spoken request goes through the dictionary, then speechText');
 });
 
@@ -3338,6 +3343,182 @@ test('paper reader: footnotes only slightly smaller or opening with a marker are
   assert.equal(R.speakerPosition({ left: 50, right: 290, top: 700 }, vb).side, 'left');
   assert.equal(R.speakerPosition({ left: 320, right: 560, top: 700 }, vb).side, 'right');
   assert.equal(R.speakerPosition({ left: 50, right: 560, top: 700 }, vb).side, 'right', 'a full-width paragraph keeps it on the right');
+});
+
+// An OCR text layer (macOS Live Text, scanner software): every line carries its own
+// estimated type size (11.48, 11.03, 10.6…), words are placed one by one and some
+// spaces are missing ("~" joins two words with a small gap and no space), and
+// stray specks become one-line fragments. Lines: [text, size, y, opts]; the exact
+// size of each line wobbles around `size`.
+let ocrWobble = 0;
+function ocrPage(pageIndex, lines, viewBox = [0, 0, 598, 843]) {
+  if (pageIndex === 0) ocrWobble = 0;
+  const chars = [];
+  for (const [text, size, y, opts = {}] of lines) {
+    const exact = size + (((ocrWobble++ * 37) % 13) - 6) / 40;
+    // opts.right: the line is justified to end there (a quotation flush with the body).
+    const width = [...text].reduce((w, c) => w + (c === ' ' ? exact * 0.25 : c === '~' ? exact * 0.05 : exact * 0.5), 0);
+    let x = opts.right != null ? opts.right - width : opts.x != null ? opts.x : 95;
+    [...text].forEach((c) => {
+      if (c === ' ') { if (chars.length) chars[chars.length - 1].spaceAfter = true; x += exact * 0.25; return; }
+      if (c === '~') { x += exact * 0.05; return; }
+      const w = exact * 0.5;
+      chars.push({ c, fontSize: exact, rect: [x, y - exact, x + w, y], inlineRect: [x, y - exact, x + w, y], rotation: 0 });
+      x += w;
+    });
+    const last = chars[chars.length - 1];
+    last.lineBreakAfter = true;
+    if (opts.para) last.paragraphBreakAfter = true;
+  }
+  return { pageIndex, chars, viewBox };
+}
+// Body lines of an OCR page, enough of them for the page to read as a text column.
+const OCR_FILLER = [
+  'Hace ya tiempo que algunos historiadores se percataron de la importancia de mirar',
+  'con mayor profundidad la década de los cincuenta, algo que no debe sorprender si',
+  'tenemos en cuenta que aquellos fueron años jalonados por acontecimientos decisivos',
+  'para la historia del país y para el devenir del régimen, que logró neutralizar',
+  'a los últimos guerrilleros y sumió a la oposición en años de incertidumbre.',
+];
+
+test('paper reader: an OCR text layer whose type size wobbles line to line is read whole, low on the page too', () => {
+  const { NodusPaperReader: R } = loadModule('paper-reader.js');
+  // The reported page (Arco Blanco & Hernández Burgos 2020, p. 11): the OCR gave the
+  // first two lines of a paragraph 11pt against an 11.5pt body. They sit in the lower
+  // half of the page, so they were skipped as a footnote and reading began at "les, …".
+  const page = ocrPage(0, [
+    ...OCR_FILLER.map((t, i) => [t, 11.5, 760 - i * 16, { para: i === OCR_FILLER.length - 1 }]),
+    ['Las transformaciones de los años cincuenta tuvieron, asimismo, su', 11, 322, { x: 121 }],
+    ['plasmación en la leve y paulatina mejora de la alimentación de los españo-', 11, 306, { para: true }],
+    ['les, la progresiva urbanización y aumento de los transportes o la aparición', 11.5, 287],
+    ['de los primeros electrodomésticos (Maluquer de Motes, 2014; Reher, 2003).', 11.5, 271, { para: true }],
+    ['1 La última denominación en «Almudena Grandes describirá los años 50», en CLM24.', 9.5, 150, { para: true }],
+  ]);
+  const texts = R.buildReadingPlan([page]).paragraphs.map((p) => p.text);
+  assert.ok(texts.some((t) => t.startsWith('Las transformaciones de los años cincuenta tuvieron, asimismo, su plasmación en la leve y paulatina mejora de la alimentación de los españoles, la progresiva urbanización')), texts.join(' | '));
+  assert.ok(!texts.some((t) => /Almudena/.test(t)), 'the real footnote is still skipped');
+  assert.equal(R.ocrSizes([page], 11.5), true);
+  // A born-digital page sets each size exactly: a slightly smaller footnote stays out.
+  assert.equal(R.ocrSizes([synthPage(0, [['Un párrafo del cuerpo con letra normal.', 11, 700, { para: true }]])], 11), false);
+});
+
+test('paper reader: a quotation indented only on the left is read', () => {
+  const { NodusPaperReader: R } = loadModule('paper-reader.js');
+  // The right edge of the body column (the filler lines, built as on every page 0).
+  const colRight = Math.max(...ocrPage(0, OCR_FILLER.map((t, i) => [t, 11.5, 760 - i * 16, { x: 95 }])).chars.map((c) => c.rect[2]));
+  // p. 9 of the reported paper: Matthews' quotation at 9.5pt, inset 55pt on the left
+  // and justified to the right margin like the body.
+  const page = ocrPage(0, [
+    ...OCR_FILLER.map((t, i) => [t, 11.5, 760 - i * 16, { x: 95, para: i === OCR_FILLER.length - 1 }]),
+    ['El país existe en dos planos. La superficie es de una mejora constante, aunque', 9.5, 355, { right: colRight }],
+    ['lenta, del bienestar económico y de una paz cívica que se acerca a la apatía. De-', 9.5, 343, { right: colRight }],
+    ['bajo hay un fermento de descontento y de deseo de libertad (Matthews, 1958).', 9.5, 331, { right: colRight, para: true }],
+    ['La visión de Matthews es la de un país lleno de contradicciones, donde comenzaba', 11.5, 300],
+    ['a mejorar levemente la economía, pero la miseria de posguerra no había desaparecido.', 11.5, 284, { para: true }],
+  ]);
+  const texts = R.buildReadingPlan([page]).paragraphs.map((p) => p.text);
+  assert.ok(texts.includes('El país existe en dos planos. La superficie es de una mejora constante, aunque lenta, del bienestar económico y de una paz cívica que se acerca a la apatía. Debajo hay un fermento de descontento y de deseo de libertad (Matthews, 1958).'), texts.join(' | '));
+  const quote = R.pageParagraphs(page, 11.5).find((p) => p.text.startsWith('El país'));
+  assert.ok(quote.left - 95 > 40 && colRight - quote.right < 1, 'the fixture is inset on the left only');
+  // Inset on the left only but with no body text below it: a licence notice beside its
+  // logo, a footnote opening with "*". Neither is read.
+  const foot = ocrPage(0, [
+    ...OCR_FILLER.map((t, i) => [t, 11.5, 760 - i * 16, { x: 95, para: i === OCR_FILLER.length - 1 }]),
+    ['Esta obra está bajo una licencia Creative Commons Reconocimiento-NoComercial 4.0', 9.5, 120, { right: colRight }],
+    ['Internacional; para ver una copia de la licencia visite el sitio web de la entidad.', 9.5, 108, { right: colRight, para: true }],
+  ]);
+  const notice = R.pageParagraphs(foot, 11.5).find((p) => p.text.startsWith('Esta obra'));
+  assert.ok(notice.left - 95 > 40 && colRight - notice.right < 1, 'the notice is inset on the left only');
+  const footTexts = R.buildReadingPlan([foot]).paragraphs.map((p) => p.text);
+  assert.ok(!footTexts.some((t) => /Creative Commons/.test(t)), 'a left-inset notice at the foot is not a quotation: ' + footTexts.join(' | '));
+  const starred = synthPage(0, [
+    ['Primer párrafo del cuerpo a toda la anchura de la columna, que ocupa varias líneas y', 11, 700],
+    ['presenta los datos de la encuesta realizada entre los trabajadores de la empresa en', 11, 686],
+    ['los años ochenta, con la misma letra del cuerpo hasta el margen derecho de la página.', 11, 672, { para: true }],
+    ['* Los datos sobre los trabajadores en industria proceden del artículo citado en la', 9, 380, { x: 90 }],
+    ['nota anterior, publicado en la revista de economía del mismo año de la encuesta.', 9, 370, { x: 90, para: true }],
+    ['Un segundo párrafo del cuerpo sigue más abajo con la letra normal del artículo, que se', 11, 340],
+    ['lee entero porque es texto del cuerpo como el primero y ocupa también varias líneas.', 11, 326, { para: true }],
+  ]);
+  // Flush with the body's right edge, like the real note: line by line, move its chars right.
+  const bodyRight = Math.max(...starred.chars.filter((c) => c.fontSize === 11).map((c) => c.rect[2]));
+  for (const y of [380, 370]) {
+    const line = starred.chars.filter((c) => c.fontSize === 9 && c.rect[3] === y);
+    const shift = bodyRight - Math.max(...line.map((c) => c.rect[2]));
+    for (const c of line) { c.rect = [c.rect[0] + shift, c.rect[1], c.rect[2] + shift, c.rect[3]]; c.inlineRect = c.rect.slice(); }
+  }
+  const note = R.pageParagraphs(starred, 11).find((p) => p.text.startsWith('*'));
+  assert.ok(note.left - 50 > 33 && bodyRight - note.right < 1, 'the note is inset on the left only');
+  assert.ok(!R.buildReadingPlan([starred]).paragraphs.some((p) => /Los datos sobre/.test(p.text)), 'a note opening with "*" is not a quotation');
+});
+
+test('paper reader: OCR running heads are cut even when the OCR spelled them differently on each page', () => {
+  const { NodusPaperReader: R } = loadModule('paper-reader.js');
+  const page = (i, head) => ocrPage(i, [
+    [head, 11, 773],
+    ...OCR_FILLER.map((t, k) => [t, 11.5, 755 - k * 16, { para: k === OCR_FILLER.length - 1 }]),
+  ]);
+  const plan = R.buildReadingPlan([
+    page(1, '10 Miguel Angel del Arco Blanco y Claudio Hernández Burgos'),
+    page(3, '12 Miguel Angel del Arco Blanco y Claudio Hernández Burgos'),
+    page(5, '14 Miguel Angel del~Arco Blanco~y Cladio Hernández~Burgos'),
+  ]);
+  assert.ok(plan.paragraphs.every((p) => !/Miguel|Arco|Burgos/.test(p.text)), plan.paragraphs.map((p) => p.text.slice(0, 60)).join(' | '));
+});
+
+test('paper reader: an OCR speck out of the line order is not read and does not cut its paragraph', () => {
+  const { NodusPaperReader: R } = loadModule('paper-reader.js');
+  // p. 11: "je", a speck in the left margin 160pt above, filed between the last two
+  // lines of the block; the block's top then reached above the previous block and
+  // "… estabilizar la economía | nacional, para evitar…" stayed two paragraphs.
+  const page = ocrPage(0, [
+    ...OCR_FILLER.map((t, i) => [t, 11.5, 760 - i * 16, { para: i === OCR_FILLER.length - 1 }]),
+    ['En el terreno económico, los cincuenta fueron los años del desmonte progresivo', 11.5, 528, { x: 121 }],
+    ['y lento del entramado de la autarquía, suprimiendo las cartillas de raciona-', 11.5, 511],
+    ['miento en 1952 y tratando de estabilizar la economía', 11.5, 495, { para: true }],
+    ['nacional, para evitar que esta entrara en quiebra. Se produjo, además, un', 11.5, 477],
+    ['crecimiento significativo del producto interno bruto (Maluquer de Motes, 2014;', 11.5, 461],
+    ['je', 11.5, 510, { x: 94 }],
+    ['Barciela et al., 2001, pp. 219-229).', 11.5, 445, { para: true }],
+  ]);
+  const texts = R.buildReadingPlan([page]).paragraphs.map((p) => p.text);
+  const para = texts.find((t) => t.startsWith('En el terreno'));
+  assert.ok(para && para.includes('la economía nacional, para evitar'), texts.join(' | '));
+  assert.ok(para.includes('2014; Barciela et al.'), 'the speck is not read: ' + para);
+});
+
+test('paper reader: words an OCR layer left without a space between them are read apart', () => {
+  const { NodusPaperReader: R } = loadModule('paper-reader.js');
+  const page = ocrPage(0, [
+    ...OCR_FILLER.map((t, i) => [t, 11.5, 760 - i * 16, { para: i === OCR_FILLER.length - 1 }]),
+    ['En 1957, el lúcido~periodista~Herbert L. Matthews~publicó un libro sobre', 11.5, 600],
+    ['el país y la sensación de que la violencia~habían~desaparecido~por completo.', 11.5, 584, { para: true }],
+  ]);
+  const texts = R.buildReadingPlan([page]).paragraphs.map((p) => p.text);
+  assert.ok(texts.includes('En 1957, el lúcido periodista Herbert L. Matthews publicó un libro sobre el país y la sensación de que la violencia habían desaparecido por completo.'), texts.join(' | '));
+  // A born-digital page keeps a small kerning gap inside a word.
+  const kerned = synthPage(0, [['Una palabra con un hueco de kerning dentro de la línea.', 11, 700, { para: true }]]);
+  const i = kerned.chars.findIndex((c) => c.c === 'k');
+  for (let k = i + 1; k < kerned.chars.length; k++) { kerned.chars[k].rect = kerned.chars[k].rect.map((v, j) => (j % 2 === 0 ? v + 0.6 : v)); }
+  assert.deepEqual([...R.buildReadingPlan([kerned]).paragraphs.map((p) => p.text)], ['Una palabra con un hueco de kerning dentro de la línea.']);
+});
+
+test('paper reader: a paragraph cut by the page after a comma or semicolon goes on, even in capitals', () => {
+  const { NodusPaperReader: R } = loadModule('paper-reader.js');
+  const p0 = synthPage(0, [['Las denominaciones que han recibido los años comprendidos entre 1950 y 1959 (García Delgado, 2000, p. 138;', 11, 120, { para: true }]]);
+  const p1 = synthPage(1, [
+    ['Tusell, 2005, p. 115): una década a veces encasillada dentro de la larga posguerra.', 11, 740, { para: true }],
+    ['Otro párrafo empieza aquí y queda aparte.', 11, 700, { para: true }],
+  ]);
+  const p2 = synthPage(2, [['Un párrafo que termina con punto final en esta página.', 11, 120, { para: true }]]);
+  const p3 = synthPage(3, [['Nuevo párrafo en la página siguiente, aparte del anterior.', 11, 690, { para: true }]]);
+  const texts = R.buildReadingPlan([p0, p1, p2, p3]).paragraphs.map((p) => p.text);
+  assert.deepEqual([...texts], [
+    'Las denominaciones que han recibido los años comprendidos entre 1950 y 1959 (García Delgado, 2000, p. 138; Tusell, 2005, p. 115): una década a veces encasillada dentro de la larga posguerra.',
+    'Otro párrafo empieza aquí y queda aparte.',
+    'Un párrafo que termina con punto final en esta página.',
+    'Nuevo párrafo en la página siguiente, aparte del anterior.',
+  ]);
 });
 
 test('paper reader: one speaker per paragraph, lined up by column, never on top of another', () => {
