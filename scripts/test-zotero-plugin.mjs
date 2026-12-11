@@ -7594,3 +7594,16 @@ test('chat: highlighting an answer that is being read aloud keeps the reading fo
   // The reading and the rebuild use the same plan.
   assert.match(js, /const plan = answerPlan\(body\);\n {2}if \(!plan\.sentences\.length\) return toggleListen/);
 });
+
+test('listen bar: never left on screen with dead buttons when its sidebar goes away', () => {
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  // Each sidebar marks the bars it builds...
+  assert.match(js, /const LISTEN_BAR_OWNER = Math\.random\(\)\.toString\(36\)\.slice\(2\) \+ Date\.now\(\)\.toString\(36\);/);
+  assert.match(js, /bar\.id = "nodus-lb"; bar\.dataset\.owner = LISTEN_BAR_OWNER;/);
+  // ...removes them (and the balloon) when it unloads...
+  assert.match(js, /function removeAllListenBars\(\) \{[\s\S]{0,300}removeListenBar\(r\);[\s\S]{0,200}closeReaderPanel\(r\);/);
+  assert.match(js, /window\.addEventListener\("unload", removeAllListenBars, \{ once: true \}\);/);
+  // ...replaces a bar another sidebar left behind, and never drives one it does not own.
+  assert.match(js, /if \(bar && bar\.dataset\.owner !== LISTEN_BAR_OWNER\) \{ closeListenBarColors\(doc\); bar\.remove\(\); bar = null; \}/);
+  assert.match(js, /if \(!bar \|\| bar\.dataset\.owner !== LISTEN_BAR_OWNER\) return;\n {2}const play = doc\.getElementById\("nodus-lb-play"\);/);
+});

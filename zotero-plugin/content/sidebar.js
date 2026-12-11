@@ -7771,6 +7771,11 @@ function setListenBarEnabled(on) {
 // Readers whose bar was closed with ×, and whether each was reading at the last refresh:
 // the bar comes back when a reading starts there again.
 const listenBarDismissed = new Set();
+// The bar lives in the reader's document but its buttons run this sidebar's code: when
+// the sidebar goes away (an update, a reload, a closed window) the bar must go too, or
+// it stays on screen with buttons that do nothing. Each sidebar marks its bars, removes
+// them when it unloads, and replaces any bar another sidebar left behind.
+const LISTEN_BAR_OWNER = Math.random().toString(36).slice(2) + Date.now().toString(36);
 const listenBarWasActive = new Map();
 function readerKeyOf(reader) { return reader && (reader.tabID || reader._instanceID || reader.itemID); }
 // Where the bar sits, as the fractions of the reader window its centre and its top are
@@ -7833,7 +7838,7 @@ function buildListenBar(reader, doc) {
     const st = doc.createElement("style"); st.id = "nodus-lb-style"; st.textContent = listenBarCss(); (doc.head || doc.documentElement).appendChild(st);
   }
   const mk = (tag, cls) => { const e = doc.createElement(tag); if (cls) e.className = cls; return e; };
-  const bar = mk("div", "nd-lb"); bar.id = "nodus-lb"; bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", t("lb.title"));
+  const bar = mk("div", "nd-lb"); bar.id = "nodus-lb"; bar.dataset.owner = LISTEN_BAR_OWNER; bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", t("lb.title"));
   const sep = () => bar.appendChild(mk("span", "nd-lb-sep"));
   const btn = (host, icon, key, id, cls, run) => {
     const b = mk("button", "nd-lb-btn" + (cls ? " " + cls : "")); b.type = "button"; b.id = id; b.innerHTML = ico(icon, 15);
@@ -7923,7 +7928,8 @@ function syncListenBars() {
   for (const r of (Zotero.Reader && Zotero.Reader._readers) || []) {
     const doc = readerPanelDoc(r);
     if (!doc || !doc.body) continue;
-    const bar = doc.getElementById("nodus-lb");
+    let bar = doc.getElementById("nodus-lb");
+    if (bar && bar.dataset.owner !== LISTEN_BAR_OWNER) { closeListenBarColors(doc); bar.remove(); bar = null; }
     const want = on && !listenBarDismissed.has(readerKeyOf(r));
     if (!want) { if (bar) removeListenBar(r); continue; }
     if (!bar) { try { buildListenBar(r, doc); } catch (e) { try { Zotero.logError(e); } catch (x) {} continue; } }
@@ -7938,7 +7944,7 @@ function refreshListenBar(reader) {
   const was = listenBarWasActive.get(key);
   listenBarWasActive.set(key, active);
   if (active && was === false && listenBarDismissed.delete(key) && listenBarEnabled() && doc && !doc.getElementById("nodus-lb")) { try { buildListenBar(reader, doc); } catch (e) {} }
-  const bar = doc && doc.getElementById("nodus-lb"); if (!bar) return;
+  const bar = doc && doc.getElementById("nodus-lb"); if (!bar || bar.dataset.owner !== LISTEN_BAR_OWNER) return;
   const play = doc.getElementById("nodus-lb-play");
   play.disabled = s.preparing;
   if (play.dataset.icon !== s.playIcon) { play.innerHTML = ico(s.playIcon, 14); play.dataset.icon = s.playIcon; }
@@ -7956,6 +7962,13 @@ function refreshListenBar(reader) {
   if (dot) { dot.firstChild.style.background = color; const name = t("color." + (COLOR_NAMES[color] || "yellow")); dot.title = t("rp.markColor") + ": " + name; dot.setAttribute("aria-label", dot.title); }
   const pop = doc.getElementById("nodus-lb-colors"); if (pop) renderMarkColors(pop);
 }
+function removeAllListenBars() {
+  for (const r of (Zotero.Reader && Zotero.Reader._readers) || []) {
+    try { removeListenBar(r); } catch (e) {}
+    try { const doc = readerPanelDoc(r); if (doc && doc.getElementById("nodus-rp")) closeReaderPanel(r); } catch (e) {}
+  }
+}
+try { window.addEventListener("unload", removeAllListenBars, { once: true }); } catch (e) {}
 function refreshListenBars() {
   for (const r of (Zotero.Reader && Zotero.Reader._readers) || []) {
     try { const doc = readerPanelDoc(r); if (doc && (doc.getElementById("nodus-lb") || listenBarDismissed.has(readerKeyOf(r)))) refreshListenBar(r); } catch (e) {}
