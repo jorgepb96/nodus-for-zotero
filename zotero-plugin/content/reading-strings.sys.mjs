@@ -59,7 +59,7 @@ const I18N = {
     page: "Página {page}", pageOf: "Página {page} de {total}",
     epubPosition: "Posición {page}", epubPositionOf: "Posición {page} de {total}",
     snapshotPosition: "Posición en el documento {n} %", loadingPosition: "Esperando la posición del lector…",
-    resumeShort: "Continuar", nextShort: "Siguiente", markReadShort: "Leer", markedReadShort: "Leído", addShort: "Añadir", removeShort: "Quitar",
+    resumeShort: "Continuar", nextShort: "Siguiente", markReadShort: "Leído", markedReadShort: "Leído", addShort: "Añadir", removeShort: "Quitar",
     addOpen: "Añadir el documento abierto a la cola", removeOpen: "Retirar el documento abierto de la cola",
     noOpen: "Abre un documento en el lector para añadirlo a la cola",
     addedTo: "Añadido a {queue}.", removedFrom: "Retirado de {queue}.",

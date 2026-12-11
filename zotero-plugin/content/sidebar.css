@@ -169,6 +169,16 @@ body {
 .nd-doc-card--clickable:hover { border-color: var(--nd-accent-line); }
 .nd-doc-card--empty .nd-item-title { font-weight: 400; color: var(--nd-muted); }
 .nd-doc-card .nd-doc-ico { flex: 0 0 auto; display: inline-flex; }
+/* Show in Finder, at the right of the document card. */
+.nd-doc-reveal {
+  flex: 0 0 auto; width: 24px; height: 24px; margin: -2px -4px -2px 0; padding: 0;
+  border: 1px solid transparent; border-radius: 6px; background: transparent;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--nd-muted); cursor: pointer;
+}
+.nd-doc-reveal[hidden] { display: none; }
+.nd-doc-reveal:hover { border-color: var(--nd-border); background: var(--nd-accent-soft); color: var(--nd-accent-text); }
+.nd-doc-reveal svg { width: 15px; height: 15px; display: block; }
 .nd-item-ico { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; cursor: default; }
 .nd-item-ico--ok { color: #059669; background: rgba(16,185,129,0.14); }
 .nd-item-ico--muted { color: var(--nd-muted); background: var(--nd-accent-soft); }
@@ -1138,6 +1148,10 @@ button.nd-conn--checking { cursor: progress; opacity: 0.8; }
 .nd-accent-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .nd-accent-tools input[type="color"] { width: 34px; height: 26px; padding: 0 2px; border: 1px solid var(--nd-border); border-radius: 7px; background: var(--nd-bg); cursor: pointer; }
 .nd-accent-tools .nd-btn-ghost { min-height: 26px; }
+/* Settings → Local API */
+.nd-api-field { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; min-width: 0; }
+.nd-api-key { flex: 0 0 auto; min-width: 64px; color: var(--nd-muted); font-size: 12px; }
+.nd-api-value { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-size: 12px; user-select: all; }
 
 /* ── Posters tab ── */
 .nd-posters-panel { display: flex; flex-direction: column; gap: 12px; padding: 12px; overflow-y: auto; }
@@ -1590,7 +1604,7 @@ input.nd-cn-input { min-height: 34px; resize: none; }
 
 /* Reading Manager */
 .nd-reading-panel { padding: 12px; gap: 10px; overflow: auto; }
-.nd-reading-panel--inactive > :not(#nd-reading-state) { display: none; }
+.nd-reading-panel--inactive > :not(#nd-reading-state):not(#nd-reading-doc) { display: none; }
 #nd-reading-reactivate { justify-self: start; }
 .nd-reading-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
 .nd-reading-actions .nd-btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }

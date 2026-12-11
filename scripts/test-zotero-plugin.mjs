@@ -16,6 +16,7 @@ import { buildXpi } from './build-zotero-xpi.mjs';
 import { checkReleaseTag, compareVersions, mergeUpdates, notesProblems, validVersion } from './release.mjs';
 import { EMPTY_READING, bookmarkKey, changeProgress, changeStatus, moveInQueue, recordPosition } from '../zotero-plugin/content/reading-state.sys.mjs';
 import { readingText } from '../zotero-plugin/content/reading-strings.sys.mjs';
+import { API_PATH, API_ROUTES, createReadingApi, newToken, registerReadingApi, requestToken, sameToken } from '../zotero-plugin/content/reading-api.sys.mjs';
 import { cleanDefinition, matchesFilter, normalizeFilter, normalizeValue, pruneValue, readSuggestion, sortKey } from '../zotero-plugin/content/custom-properties-model.sys.mjs';
 import { annotationSort, collectDocumentAnnotations, filterAnnotations, searchText } from '../zotero-plugin/content/annotation-data.sys.mjs';
 import { READING_NOTES_STRINGS, groupNotes, headingForRow, readingNotesStrings, sortNotes } from '../zotero-plugin/content/reading-notes.sys.mjs';
@@ -3107,6 +3108,11 @@ test('paper reader: the voice says Spanish centuries as numbers and reads past p
   for (const keep of ['un siglo largo', 'el siglo 11 de la era', 'siglo civil', 'los tiempos modernos- podían coexistir', 'NaCl y Cl en 33 cl de agua', 'el 3,5 por ciento']) assert.equal(say(keep), keep);
   assert.equal(say('construido por cl vecino en l859 para su hija lnés'), 'construido por el vecino en 1859 para su hija Inés');
   assert.equal(say('los vecinos,se vieron'), 'los vecinos, se vieron');
+  // Apple's OCR reads Spanish ñ as ń or ň ("Espańa", "aňos"); "El" as "EI".
+  assert.equal(say('esta es la Espańa de Franco y los aňos de la Ńapa'), 'esta es la España de Franco y los años de la Ñapa');
+  assert.equal(say('los an\u0301os de la Espan\u0301a de Franco'), 'los años de la España de Franco', 'the acute may come as a combining mark');
+  assert.equal(say('EI libro fue consecuencia del viaje del periodista a España'), 'El libro fue consecuencia del viaje del periodista a España');
+  for (const keep of ['Dzień dobry, jesień w mieście', 'EI scores and the EI of a firm']) assert.equal(say(keep), keep, 'other languages keep their letters');
   assert.match(readSource('zotero-plugin/content/sidebar.js'), /NVoice\.applyPronunciations\(String\(text \|\| ""\), rules\) : String\(text \|\| ""\);\n {2}const spoken = NPR && NPR\.speechText \? NPR\.speechText\(said\) : said;/, 'every spoken request goes through the dictionary, then speechText');
 });
 
@@ -3338,6 +3344,182 @@ test('paper reader: footnotes only slightly smaller or opening with a marker are
   assert.equal(R.speakerPosition({ left: 50, right: 290, top: 700 }, vb).side, 'left');
   assert.equal(R.speakerPosition({ left: 320, right: 560, top: 700 }, vb).side, 'right');
   assert.equal(R.speakerPosition({ left: 50, right: 560, top: 700 }, vb).side, 'right', 'a full-width paragraph keeps it on the right');
+});
+
+// An OCR text layer (macOS Live Text, scanner software): every line carries its own
+// estimated type size (11.48, 11.03, 10.6…), words are placed one by one and some
+// spaces are missing ("~" joins two words with a small gap and no space), and
+// stray specks become one-line fragments. Lines: [text, size, y, opts]; the exact
+// size of each line wobbles around `size`.
+let ocrWobble = 0;
+function ocrPage(pageIndex, lines, viewBox = [0, 0, 598, 843]) {
+  if (pageIndex === 0) ocrWobble = 0;
+  const chars = [];
+  for (const [text, size, y, opts = {}] of lines) {
+    const exact = size + (((ocrWobble++ * 37) % 13) - 6) / 40;
+    // opts.right: the line is justified to end there (a quotation flush with the body).
+    const width = [...text].reduce((w, c) => w + (c === ' ' ? exact * 0.25 : c === '~' ? exact * 0.05 : exact * 0.5), 0);
+    let x = opts.right != null ? opts.right - width : opts.x != null ? opts.x : 95;
+    [...text].forEach((c) => {
+      if (c === ' ') { if (chars.length) chars[chars.length - 1].spaceAfter = true; x += exact * 0.25; return; }
+      if (c === '~') { x += exact * 0.05; return; }
+      const w = exact * 0.5;
+      chars.push({ c, fontSize: exact, rect: [x, y - exact, x + w, y], inlineRect: [x, y - exact, x + w, y], rotation: 0 });
+      x += w;
+    });
+    const last = chars[chars.length - 1];
+    last.lineBreakAfter = true;
+    if (opts.para) last.paragraphBreakAfter = true;
+  }
+  return { pageIndex, chars, viewBox };
+}
+// Body lines of an OCR page, enough of them for the page to read as a text column.
+const OCR_FILLER = [
+  'Hace ya tiempo que algunos historiadores se percataron de la importancia de mirar',
+  'con mayor profundidad la década de los cincuenta, algo que no debe sorprender si',
+  'tenemos en cuenta que aquellos fueron años jalonados por acontecimientos decisivos',
+  'para la historia del país y para el devenir del régimen, que logró neutralizar',
+  'a los últimos guerrilleros y sumió a la oposición en años de incertidumbre.',
+];
+
+test('paper reader: an OCR text layer whose type size wobbles line to line is read whole, low on the page too', () => {
+  const { NodusPaperReader: R } = loadModule('paper-reader.js');
+  // The reported page (Arco Blanco & Hernández Burgos 2020, p. 11): the OCR gave the
+  // first two lines of a paragraph 11pt against an 11.5pt body. They sit in the lower
+  // half of the page, so they were skipped as a footnote and reading began at "les, …".
+  const page = ocrPage(0, [
+    ...OCR_FILLER.map((t, i) => [t, 11.5, 760 - i * 16, { para: i === OCR_FILLER.length - 1 }]),
+    ['Las transformaciones de los años cincuenta tuvieron, asimismo, su', 11, 322, { x: 121 }],
+    ['plasmación en la leve y paulatina mejora de la alimentación de los españo-', 11, 306, { para: true }],
+    ['les, la progresiva urbanización y aumento de los transportes o la aparición', 11.5, 287],
+    ['de los primeros electrodomésticos (Maluquer de Motes, 2014; Reher, 2003).', 11.5, 271, { para: true }],
+    ['1 La última denominación en «Almudena Grandes describirá los años 50», en CLM24.', 9.5, 150, { para: true }],
+  ]);
+  const texts = R.buildReadingPlan([page]).paragraphs.map((p) => p.text);
+  assert.ok(texts.some((t) => t.startsWith('Las transformaciones de los años cincuenta tuvieron, asimismo, su plasmación en la leve y paulatina mejora de la alimentación de los españoles, la progresiva urbanización')), texts.join(' | '));
+  assert.ok(!texts.some((t) => /Almudena/.test(t)), 'the real footnote is still skipped');
+  assert.equal(R.ocrSizes([page], 11.5), true);
+  // A born-digital page sets each size exactly: a slightly smaller footnote stays out.
+  assert.equal(R.ocrSizes([synthPage(0, [['Un párrafo del cuerpo con letra normal.', 11, 700, { para: true }]])], 11), false);
+});
+
+test('paper reader: a quotation indented only on the left is read', () => {
+  const { NodusPaperReader: R } = loadModule('paper-reader.js');
+  // The right edge of the body column (the filler lines, built as on every page 0).
+  const colRight = Math.max(...ocrPage(0, OCR_FILLER.map((t, i) => [t, 11.5, 760 - i * 16, { x: 95 }])).chars.map((c) => c.rect[2]));
+  // p. 9 of the reported paper: Matthews' quotation at 9.5pt, inset 55pt on the left
+  // and justified to the right margin like the body.
+  const page = ocrPage(0, [
+    ...OCR_FILLER.map((t, i) => [t, 11.5, 760 - i * 16, { x: 95, para: i === OCR_FILLER.length - 1 }]),
+    ['El país existe en dos planos. La superficie es de una mejora constante, aunque', 9.5, 355, { right: colRight }],
+    ['lenta, del bienestar económico y de una paz cívica que se acerca a la apatía. De-', 9.5, 343, { right: colRight }],
+    ['bajo hay un fermento de descontento y de deseo de libertad (Matthews, 1958).', 9.5, 331, { right: colRight, para: true }],
+    ['La visión de Matthews es la de un país lleno de contradicciones, donde comenzaba', 11.5, 300],
+    ['a mejorar levemente la economía, pero la miseria de posguerra no había desaparecido.', 11.5, 284, { para: true }],
+  ]);
+  const texts = R.buildReadingPlan([page]).paragraphs.map((p) => p.text);
+  assert.ok(texts.includes('El país existe en dos planos. La superficie es de una mejora constante, aunque lenta, del bienestar económico y de una paz cívica que se acerca a la apatía. Debajo hay un fermento de descontento y de deseo de libertad (Matthews, 1958).'), texts.join(' | '));
+  const quote = R.pageParagraphs(page, 11.5).find((p) => p.text.startsWith('El país'));
+  assert.ok(quote.left - 95 > 40 && colRight - quote.right < 1, 'the fixture is inset on the left only');
+  // Inset on the left only but with no body text below it: a licence notice beside its
+  // logo, a footnote opening with "*". Neither is read.
+  const foot = ocrPage(0, [
+    ...OCR_FILLER.map((t, i) => [t, 11.5, 760 - i * 16, { x: 95, para: i === OCR_FILLER.length - 1 }]),
+    ['Esta obra está bajo una licencia Creative Commons Reconocimiento-NoComercial 4.0', 9.5, 120, { right: colRight }],
+    ['Internacional; para ver una copia de la licencia visite el sitio web de la entidad.', 9.5, 108, { right: colRight, para: true }],
+  ]);
+  const notice = R.pageParagraphs(foot, 11.5).find((p) => p.text.startsWith('Esta obra'));
+  assert.ok(notice.left - 95 > 40 && colRight - notice.right < 1, 'the notice is inset on the left only');
+  const footTexts = R.buildReadingPlan([foot]).paragraphs.map((p) => p.text);
+  assert.ok(!footTexts.some((t) => /Creative Commons/.test(t)), 'a left-inset notice at the foot is not a quotation: ' + footTexts.join(' | '));
+  const starred = synthPage(0, [
+    ['Primer párrafo del cuerpo a toda la anchura de la columna, que ocupa varias líneas y', 11, 700],
+    ['presenta los datos de la encuesta realizada entre los trabajadores de la empresa en', 11, 686],
+    ['los años ochenta, con la misma letra del cuerpo hasta el margen derecho de la página.', 11, 672, { para: true }],
+    ['* Los datos sobre los trabajadores en industria proceden del artículo citado en la', 9, 380, { x: 90 }],
+    ['nota anterior, publicado en la revista de economía del mismo año de la encuesta.', 9, 370, { x: 90, para: true }],
+    ['Un segundo párrafo del cuerpo sigue más abajo con la letra normal del artículo, que se', 11, 340],
+    ['lee entero porque es texto del cuerpo como el primero y ocupa también varias líneas.', 11, 326, { para: true }],
+  ]);
+  // Flush with the body's right edge, like the real note: line by line, move its chars right.
+  const bodyRight = Math.max(...starred.chars.filter((c) => c.fontSize === 11).map((c) => c.rect[2]));
+  for (const y of [380, 370]) {
+    const line = starred.chars.filter((c) => c.fontSize === 9 && c.rect[3] === y);
+    const shift = bodyRight - Math.max(...line.map((c) => c.rect[2]));
+    for (const c of line) { c.rect = [c.rect[0] + shift, c.rect[1], c.rect[2] + shift, c.rect[3]]; c.inlineRect = c.rect.slice(); }
+  }
+  const note = R.pageParagraphs(starred, 11).find((p) => p.text.startsWith('*'));
+  assert.ok(note.left - 50 > 33 && bodyRight - note.right < 1, 'the note is inset on the left only');
+  assert.ok(!R.buildReadingPlan([starred]).paragraphs.some((p) => /Los datos sobre/.test(p.text)), 'a note opening with "*" is not a quotation');
+});
+
+test('paper reader: OCR running heads are cut even when the OCR spelled them differently on each page', () => {
+  const { NodusPaperReader: R } = loadModule('paper-reader.js');
+  const page = (i, head) => ocrPage(i, [
+    [head, 11, 773],
+    ...OCR_FILLER.map((t, k) => [t, 11.5, 755 - k * 16, { para: k === OCR_FILLER.length - 1 }]),
+  ]);
+  const plan = R.buildReadingPlan([
+    page(1, '10 Miguel Angel del Arco Blanco y Claudio Hernández Burgos'),
+    page(3, '12 Miguel Angel del Arco Blanco y Claudio Hernández Burgos'),
+    page(5, '14 Miguel Angel del~Arco Blanco~y Cladio Hernández~Burgos'),
+  ]);
+  assert.ok(plan.paragraphs.every((p) => !/Miguel|Arco|Burgos/.test(p.text)), plan.paragraphs.map((p) => p.text.slice(0, 60)).join(' | '));
+});
+
+test('paper reader: an OCR speck out of the line order is not read and does not cut its paragraph', () => {
+  const { NodusPaperReader: R } = loadModule('paper-reader.js');
+  // p. 11: "je", a speck in the left margin 160pt above, filed between the last two
+  // lines of the block; the block's top then reached above the previous block and
+  // "… estabilizar la economía | nacional, para evitar…" stayed two paragraphs.
+  const page = ocrPage(0, [
+    ...OCR_FILLER.map((t, i) => [t, 11.5, 760 - i * 16, { para: i === OCR_FILLER.length - 1 }]),
+    ['En el terreno económico, los cincuenta fueron los años del desmonte progresivo', 11.5, 528, { x: 121 }],
+    ['y lento del entramado de la autarquía, suprimiendo las cartillas de raciona-', 11.5, 511],
+    ['miento en 1952 y tratando de estabilizar la economía', 11.5, 495, { para: true }],
+    ['nacional, para evitar que esta entrara en quiebra. Se produjo, además, un', 11.5, 477],
+    ['crecimiento significativo del producto interno bruto (Maluquer de Motes, 2014;', 11.5, 461],
+    ['je', 11.5, 510, { x: 94 }],
+    ['Barciela et al., 2001, pp. 219-229).', 11.5, 445, { para: true }],
+  ]);
+  const texts = R.buildReadingPlan([page]).paragraphs.map((p) => p.text);
+  const para = texts.find((t) => t.startsWith('En el terreno'));
+  assert.ok(para && para.includes('la economía nacional, para evitar'), texts.join(' | '));
+  assert.ok(para.includes('2014; Barciela et al.'), 'the speck is not read: ' + para);
+});
+
+test('paper reader: words an OCR layer left without a space between them are read apart', () => {
+  const { NodusPaperReader: R } = loadModule('paper-reader.js');
+  const page = ocrPage(0, [
+    ...OCR_FILLER.map((t, i) => [t, 11.5, 760 - i * 16, { para: i === OCR_FILLER.length - 1 }]),
+    ['En 1957, el lúcido~periodista~Herbert L. Matthews~publicó un libro sobre', 11.5, 600],
+    ['el país y la sensación de que la violencia~habían~desaparecido~por completo.', 11.5, 584, { para: true }],
+  ]);
+  const texts = R.buildReadingPlan([page]).paragraphs.map((p) => p.text);
+  assert.ok(texts.includes('En 1957, el lúcido periodista Herbert L. Matthews publicó un libro sobre el país y la sensación de que la violencia habían desaparecido por completo.'), texts.join(' | '));
+  // A born-digital page keeps a small kerning gap inside a word.
+  const kerned = synthPage(0, [['Una palabra con un hueco de kerning dentro de la línea.', 11, 700, { para: true }]]);
+  const i = kerned.chars.findIndex((c) => c.c === 'k');
+  for (let k = i + 1; k < kerned.chars.length; k++) { kerned.chars[k].rect = kerned.chars[k].rect.map((v, j) => (j % 2 === 0 ? v + 0.6 : v)); }
+  assert.deepEqual([...R.buildReadingPlan([kerned]).paragraphs.map((p) => p.text)], ['Una palabra con un hueco de kerning dentro de la línea.']);
+});
+
+test('paper reader: a paragraph cut by the page after a comma or semicolon goes on, even in capitals', () => {
+  const { NodusPaperReader: R } = loadModule('paper-reader.js');
+  const p0 = synthPage(0, [['Las denominaciones que han recibido los años comprendidos entre 1950 y 1959 (García Delgado, 2000, p. 138;', 11, 120, { para: true }]]);
+  const p1 = synthPage(1, [
+    ['Tusell, 2005, p. 115): una década a veces encasillada dentro de la larga posguerra.', 11, 740, { para: true }],
+    ['Otro párrafo empieza aquí y queda aparte.', 11, 700, { para: true }],
+  ]);
+  const p2 = synthPage(2, [['Un párrafo que termina con punto final en esta página.', 11, 120, { para: true }]]);
+  const p3 = synthPage(3, [['Nuevo párrafo en la página siguiente, aparte del anterior.', 11, 690, { para: true }]]);
+  const texts = R.buildReadingPlan([p0, p1, p2, p3]).paragraphs.map((p) => p.text);
+  assert.deepEqual([...texts], [
+    'Las denominaciones que han recibido los años comprendidos entre 1950 y 1959 (García Delgado, 2000, p. 138; Tusell, 2005, p. 115): una década a veces encasillada dentro de la larga posguerra.',
+    'Otro párrafo empieza aquí y queda aparte.',
+    'Un párrafo que termina con punto final en esta página.',
+    'Nuevo párrafo en la página siguiente, aparte del anterior.',
+  ]);
 });
 
 test('paper reader: one speaker per paragraph, lined up by column, never on top of another', () => {
@@ -3661,8 +3843,9 @@ test('listen: voices by model and languages, pause that always works, speed at o
   assert.match(js, /const f = \(v - 0\.5\) \/ 3\.5;/);
   assert.match(html, /<span data-v="1">1×<\/span>/);
   // Highlight block with Zotero's colours; stop alone in the status row.
-  assert.match(html, /<button id="nd-lp-stop"[^>]*><\/button>\s*<\/div>\s*<div class="nd-lp-markbox">\s*<button id="nd-lp-mark" class="nd-lp-markbtn"/);
-  assert.match(js, /NH\.annotateSpans\(s\.reader, s\.pages, cur\.spans, cur\.text, NS\.getMarkColor \? NS\.getMarkColor\(\) : "#ffd400"\)/);
+  assert.match(html, /<button id="nd-lp-stop"[^>]*><\/button>\s*<\/div>\s*<div class="nd-lp-markbox">\s*<div class="nd-lp-markhist">\s*<button id="nd-lp-mark" class="nd-lp-markbtn"/);
+  assert.match(js, /const color = NS\.getMarkColor \? NS\.getMarkColor\(\) : "#ffd400";/);
+  assert.match(js, /NH\.annotateSpans\(s\.reader, s\.pages, cur\.spans, cur\.text, color, type\)/);
   const store = readSource('zotero-plugin/content/store.js');
   assert.match(store, /ZOTERO_COLORS = \["#ffd400", "#ff6666", "#5fb236", "#2ea8e5", "#a28ae5", "#e56eee", "#f19837", "#aaaaaa"\]/);
   assert.match(store, /getMarkColor\(\) \{[^}]*: "#ffd400"; \}/, 'yellow by default');
@@ -3914,14 +4097,14 @@ test('reader toolbar: order and visibility from Settings; the Nodus mark stays f
   // One pref, normalised the same way on both sides.
   const prefs = new Map();
   const { NodusStore: NS } = loadModule('store.js', { ChromeUtils: { importESModule: () => ({ Zotero: { Prefs: { get: (k) => prefs.get(k), set: (k, v) => prefs.set(k, v) } } }) } });
-  assert.deepEqual([...NS.getReaderToolbar().order], ['listen', 'bookmarks', 'translate', 'canvas', 'citations']);
+  assert.deepEqual([...NS.getReaderToolbar().order], ['listen', 'bookmarks', 'translate', 'canvas', 'citations', 'reveal']);
   assert.deepEqual([...NS.getReaderToolbar().hidden], []);
   NS.setReaderToolbar({ order: ['canvas', 'nodus', 'listen', 'canvas'], hidden: ['bookmarks', 'nodus'] });
-  assert.deepEqual([...NS.getReaderToolbar().order], ['canvas', 'listen', 'bookmarks', 'translate', 'citations'], 'unknown ids out, missing tools appended');
+  assert.deepEqual([...NS.getReaderToolbar().order], ['canvas', 'listen', 'bookmarks', 'translate', 'citations', 'reveal'], 'unknown ids out, missing tools appended');
   assert.deepEqual([...NS.getReaderToolbar().hidden], ['bookmarks'], 'the Nodus mark can never be hidden');
   assert.ok(prefs.has('nodus.readerToolbar'));
   assert.match(boot, /Zotero\.Prefs\.get\("nodus\.readerToolbar"\)/);
-  assert.match(boot, /const READER_TOOLS = \{ listen: READ_BTN_ID, bookmarks: "nodus-bookmarks-btn", translate: READER_TRANSLATE_ID, canvas: READER_CANVAS_ID, citations: "nodus-citations-btn" \};/);
+  assert.match(boot, /const READER_TOOLS = \{ listen: READ_BTN_ID, bookmarks: "nodus-bookmarks-btn", translate: READER_TRANSLATE_ID, canvas: READER_CANVAS_ID, citations: "nodus-citations-btn", reveal: READER_REVEAL_ID \};/);
   assert.match(readSource('zotero-plugin/content/citations-reader.sys.mjs'), /const anchor = state\.button\.getClientRects\(\)\.length \? state\.button : doc\.getElementById\("nodus-reader-more"\) \|\| state\.button;/, 'Smart Citations hangs from ⋯ when hidden');
   assert.match(boot, /registerObserver\("nodus\.readerToolbar", relayoutReaderGroups\)/, 'open readers follow the setting at once');
   const layout = boot.slice(boot.indexOf('function layoutReaderGroup('), boot.indexOf('function relayoutReaderGroups('));
@@ -3938,9 +4121,45 @@ test('reader toolbar: order and visibility from Settings; the Nodus mark stays f
   assert.match(html, /<div id="nd-rtb-list" class="nd-tabs-list" role="list"><\/div>/);
   assert.match(js, /function renderTabSettings\(focusId\) \{\s*renderTabCount\(\);\s*renderReaderToolbarSettings\(\);/);
   assert.match(js, /el\("div", "nd-tabs-item nd-tabs-item--fixed"\)/);
-  for (const key of ['rtb.title', 'rtb.hint', 'rtb.nodus', 'rtb.listen', 'rtb.bookmarks', 'rtb.translate', 'rtb.canvas', 'rtb.fixed', 'rtb.citations']) {
+  for (const key of ['rtb.title', 'rtb.hint', 'rtb.nodus', 'rtb.listen', 'rtb.bookmarks', 'rtb.translate', 'rtb.canvas', 'rtb.fixed', 'rtb.citations', 'rtb.reveal']) {
     assert.equal((js.match(new RegExp(`"${key.replace('.', '\\.')}": "`, 'g')) || []).length, 2, key + ' in English and Spanish');
   }
+});
+
+test('reader toolbar: Show in Finder, and right-click Hide on every tool', () => {
+  const boot = readSource('zotero-plugin/bootstrap.js');
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  const css = readSource('zotero-plugin/content/sidebar.css');
+  // A tool of its own, in the same order/hidden pref, opening the reader's file in its folder.
+  assert.match(boot, /group\.append\(makeReaderRevealButton\(doc, reader\)\);/);
+  assert.match(boot, /async function revealReaderFile\(reader\) \{[\s\S]{0,260}item\.getFilePathAsync\(\)[\s\S]{0,260}Zotero\.File\.reveal\(path\)/);
+  assert.match(boot, /mac \? "Mostrar en Finder" : win \? "Mostrar en el Explorador de archivos" : "Mostrar en la carpeta"/, 'named after the system file manager');
+  assert.match(js, /reveal: "folder" \};/);
+  assert.match(js, /const name = id === "reveal" \? revealLabel\(\) : t\("rtb\." \+ id\);/);
+  // Right-click on a tool hides it (under ⋯), right-click on a ⋯ row brings it back.
+  assert.match(boot, /group\.addEventListener\("contextmenu", \(event\) => \{[\s\S]{0,200}readerToolId\(btn\.id\)[\s\S]{0,300}setReaderToolHidden\(id, true\)/);
+  assert.match(boot, /row\.addEventListener\("contextmenu"[\s\S]{0,260}setReaderToolHidden\(id, false\)/);
+  assert.match(boot, /Zotero\.Prefs\.set\("nodus\.readerToolbar", JSON\.stringify\(\{ order, hidden: next \}\)\)/, 'the same pref Settings edits');
+  const toolId = boot.slice(boot.indexOf('function readerToolId('), boot.indexOf('function setReaderToolHidden('));
+  assert.match(toolId, /for \(const \[id, btnId\] of Object\.entries\(READER_TOOLS\)\) if \(btnId === buttonId\) return id;\s*return null;/, 'the Nodus mark and ⋯ are not tools: no menu');
+  // The document card: a folder button at its right edge, on every tab's card.
+  assert.match(js, /reveal = el\("button", "nd-doc-reveal"\);[\s\S]{0,200}revealItemFile\(card\._ndDocItem\)[\s\S]{0,120}head\.appendChild\(reveal\);/);
+  assert.match(js, /async function revealItemFile\(item\) \{[\s\S]{0,400}getBestAttachment\(\)[\s\S]{0,300}Zotero\.File\.reveal\(path\)/);
+  assert.match(css, /\.nd-doc-reveal \{/);
+  for (const key of ['doc.revealMac', 'doc.revealWin', 'doc.revealLinux', 'doc.noFile']) {
+    assert.equal((js.match(new RegExp(`"${key.replace('.', '\\.')}": "`, 'g')) || []).length, 2, key + ' in English and Spanish');
+  }
+});
+
+test('reading tab: the document card heads it like the other tabs; "Leído" on the read action', () => {
+  const html = readSource('zotero-plugin/content/sidebar.html');
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  const css = readSource('zotero-plugin/content/sidebar.css');
+  assert.match(html, /data-panel="reading" hidden>\s*<div class="nd-doc-card" id="nd-reading-doc">\s*<div class="nd-item-head">\s*<span class="nd-doc-ico"><\/span>\s*<div id="nd-reading-doc-title" class="nd-item-title"><\/div>/);
+  assert.match(js, /syncDocCard\("#nd-reading-doc", "#nd-reading-doc-title", item, t\("pt\.noDocShort"\)\);/);
+  assert.match(js, /wireDocCard\("#nd-reading-doc"\);/);
+  assert.match(css, /\.nd-reading-panel--inactive > :not\(#nd-reading-state\):not\(#nd-reading-doc\) \{ display: none; \}/);
+  assert.match(readSource('zotero-plugin/content/reading-strings.sys.mjs'), /markReadShort: "Leído", markedReadShort: "Leído"/);
 });
 
 test('reading manager: Status and Queue sit beside a Progress column of their own', () => {
@@ -4003,6 +4222,21 @@ test('accent colour: Zotero red is the default and Nodus violet remains selectab
   assert.match(boot, /Zotero\.Prefs\.get\("nodus\.accent"\)/);
 });
 
+test('listen: Highlight and Underline share a row, like Undo and Redo', () => {
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  const html = readSource('zotero-plugin/content/sidebar.html');
+  assert.match(html, /<div class="nd-lp-markbox">\s*<div class="nd-lp-markhist">\s*<button id="nd-lp-mark"[^>]*><span class="nd-lp-markbtn-ico" data-ico="highlighter"[^>]*><\/span><span data-i18n="rp\.markShort">Highlight<\/span><\/button>\s*<button id="nd-lp-underline"[^>]*><span class="nd-lp-markbtn-ico" data-ico="underline"[^>]*><\/span><span data-i18n="rp\.underlineShort">Underline<\/span><\/button>\s*<\/div>/);
+  assert.match(js, /"rp\.markShort": "Resaltar", "rp\.underlineShort": "Subrayar"/);
+  assert.match(js, /on\("#nd-lp-underline", \(\) => markCurrentSentence\(undefined, "underline"\)\);/);
+  assert.match(js, /const underline = \$\("#nd-lp-underline"\); if \(underline\) underline\.disabled = !s\.canMark;/);
+  // Redo recreates the mark in its own type.
+  assert.match(js, /NDR\.mark\(entry\.session, entry\.idx, entry\.color, entry\.type\)/);
+  assert.match(js, /NH\.annotateSpans\(entry\.reader, entry\.pages, entry\.spans, entry\.text, entry\.color, entry\.type\)/);
+  assert.match(readSource('zotero-plugin/content/dom-reader.js'), /getAnnotationFromRange\(makeRange\(doc, s\), type === "underline" \? "underline" : "highlight", color\)/);
+  // The PDF path writes an underline annotation over the same rects.
+  assert.match(readSource('zotero-plugin/content/highlighter.js'), /type: type === "underline" \? "underline" : "highlight"/);
+});
+
 test('listen: undo and redo the sentence highlight, under the highlight colours', () => {
   const js = readSource('zotero-plugin/content/sidebar.js');
   const html = readSource('zotero-plugin/content/sidebar.html');
@@ -4012,7 +4246,7 @@ test('listen: undo and redo the sentence highlight, under the highlight colours'
   assert.match(html, /<div class="nd-lp-markhist">\s*<button id="nd-lp-mark-undo"[^>]*><span class="nd-lp-markbtn-ico" data-ico="undo"[^>]*><\/span><span data-i18n="rp\.markUndo">/, 'undo pairs its icon with its text');
   assert.match(html, /<button id="nd-lp-mark-redo"[^>]*><span class="nd-lp-markbtn-ico" data-ico="redo"[^>]*><\/span><span data-i18n="rp\.markRedo">/, 'redo pairs its icon with its text');
   // Two halves of the markbox width, so their outer edges line up with the
-  // full-width buttons above (highlight) and below (go to current position).
+  // highlight/underline row above and the full-width button below (go to current position).
   assert.match(css, /\.nd-lp-markhist \{ display: flex; gap: 8px; \}/);
   assert.match(css, /\.nd-lp-markhist \.nd-lp-markbtn \{ flex: 1 1 0; min-width: 0; \}/);
   assert.match(js, /on\("#nd-lp-mark-undo", \(\) => undoListenMark\(\)\);/);
@@ -4020,8 +4254,8 @@ test('listen: undo and redo the sentence highlight, under the highlight colours'
   assert.match(js, /const markUndo = \$\("#nd-lp-mark-undo"\); if \(markUndo\) markUndo\.disabled = !listenMarkUndo\.length;/);
   assert.match(js, /const markRedo = \$\("#nd-lp-mark-redo"\); if \(markRedo\) markRedo\.disabled = !listenMarkRedo\.length;/);
   assert.match(js, /function undoListenMark\(\) \{[\s\S]{0,220}NH\.revert\(entry\.keys, entry\.reader\)/, 'undo removes the latest sentence highlight');
-  assert.match(js, /function redoListenMark\(\) \{[\s\S]{0,420}NH\.annotateSpans\(entry\.reader, entry\.pages, entry\.spans, entry\.text, entry\.color\)/, 'redo highlights the same sentence again');
-  assert.match(js, /pushListenMark\(\{ kind: "pdf", reader: s\.reader, pages: s\.pages, spans: cur\.spans, text: cur\.text, color, keys \}\)/, 'each highlight is kept for undo');
+  assert.match(js, /function redoListenMark\(\) \{[\s\S]{0,420}NH\.annotateSpans\(entry\.reader, entry\.pages, entry\.spans, entry\.text, entry\.color, entry\.type\)/, 'redo highlights the same sentence again');
+  assert.match(js, /pushListenMark\(\{ kind: "pdf", type, reader: s\.reader, pages: s\.pages, spans: cur\.spans, text: cur\.text, color, keys \}\)/, 'each highlight is kept for undo');
   for (const key of ['rp.markUndo', 'rp.markRedo']) assert.equal((js.match(new RegExp(`"${key.replace('.', '\\.')}":`, 'g')) || []).length, 2, key + ' in both languages');
   assert.match(readSource('zotero-plugin/content/icons.js'), /\n {4}undo: '/);
   assert.match(readSource('zotero-plugin/content/icons.js'), /\n {4}redo: '/);
@@ -7075,4 +7309,208 @@ test('EPUB citations: the cited passages take the page the reader shows, found i
   assert.match(js, /await labelEpubCitations\(display, controller\.signal\);\n {4}if \(!isCurrentRun\(\)\) return;\n {4}bodyEl\.setAttribute\("data-raw", display\);/, 'before the answer is drawn');
   assert.match(js, /pageLabel: h\.pageLabel, bookPageLabel: h\.bookPageLabel,/, 'kept with the conversation');
   assert.match(readSource('zotero-plugin/content/store.js'), /bookPageLabel: String\(hit && hit\.bookPageLabel \|\| ""\)\.slice\(0, 80\),/);
+});
+
+// A small Zotero and Reading Manager for the Reading API: two libraries, nested
+// collections, a few items with an attachment, queues kept like the real manager.
+function readingApiWorld() {
+  const items = new Map();
+  const addItem = (id, libraryID, key, title, extra = {}) => {
+    const item = { id, libraryID, key, itemType: 'journalArticle', firstCreator: extra.creator || 'Author', collections: extra.collections || [], deleted: false,
+      parentItemID: extra.parent || null, getField: (f) => (f === 'title' ? title : f === 'date' ? (extra.date || '1955-01-01') : ''),
+      isRegularItem: () => !extra.parent, isAttachment: () => !!extra.parent, isFileAttachment: () => !!extra.parent,
+      inCollection: (cid) => (extra.collections || []).includes(cid) };
+    items.set(id, item); return item;
+  };
+  addItem(1, 1, 'AAAAAAAA', 'Los años cincuenta', { collections: [10], creator: 'Arco Blanco', date: '2020' });
+  addItem(2, 1, 'BBBBBBBB', 'A Spanish way of life', { collections: [10, 11] });
+  addItem(3, 1, 'CCCCCCCC', 'La España del desarrollismo', { collections: [11] });
+  addItem(4, 1, 'DDDDDDDD', 'Anexo PDF', { parent: 2 });
+  addItem(5, 2, 'EEEEEEEE', 'Group paper', {});
+  for (const it of items.values()) if (it.parentItemID) it.parentItem = items.get(it.parentItemID);
+  const collections = [
+    { id: 10, libraryID: 1, key: 'COLLAAAA', name: 'Franquismo', parentKey: null },
+    { id: 11, libraryID: 1, key: 'COLLBBBB', name: 'Consumo', parentKey: 'COLLAAAA' },
+    { id: 12, libraryID: 1, key: 'COLLCCCC', name: 'Consumo', parentKey: null },
+  ];
+  const Zotero = {
+    Libraries: { userLibraryID: 1, getAll: () => [{ libraryID: 1, name: 'My Library', libraryType: 'user' }, { libraryID: 2, name: 'Group', libraryType: 'group' }, { libraryID: 3, name: 'Feed', libraryType: 'feed' }] },
+    Items: {
+      get: (id) => items.get(id) || null,
+      getByLibraryAndKey: (lib, key) => [...items.values()].find((i) => i.libraryID === lib && i.key === key) || null,
+      getAsync: async (ids) => ids.map((id) => items.get(id)).filter(Boolean),
+    },
+    Collections: {
+      getByLibrary: (lib) => collections.filter((c) => c.libraryID === lib),
+      getByLibraryAndKey: (lib, key) => collections.find((c) => c.libraryID === lib && c.key === key) || null,
+    },
+    Search: class { constructor() { this.conditions = []; } addCondition(...c) { this.conditions.push(c); }
+      async search() { const q = this.conditions.find((c) => c[0] === 'quicksearch-titleCreatorYear')[2].toLowerCase();
+        const col = this.conditions.find((c) => c[0] === 'collection');
+        return [...items.values()].filter((i) => i.libraryID === this.libraryID && !i.parentItemID && (i.getField('title').toLowerCase().includes(q) || i.firstCreator.toLowerCase().includes(q))
+          && (!col || i.collections.includes(collections.find((c) => c.key === col[2]).id))).map((i) => i.id); } },
+    logError: () => {},
+  };
+  const queues = {}, records = {}, history = [];
+  const keyOf = (i) => i.libraryID + ':' + i.key;
+  const itemFor = (key) => { const [lib, k] = key.split(':'); return Zotero.Items.getByLibraryAndKey(Number(lib), k); };
+  const reference = (item, child) => { if (!item || item.deleted) return null; if (child && item.parentItemID) item = item.parentItem; return item && item.isRegularItem() ? item : null; };
+  const allowed = (scope, item) => !!(scope && reference(item) && scope.libraryID === item.libraryID && (!scope.collection || item.inCollection(scope.collection.id)));
+  const manager = {
+    enabled: true, reference, allowed, itemFor,
+    globalScope: (lib) => ({ id: lib + ':library', libraryID: lib }),
+    getQueue: (scope) => { const order = (queues[scope.id] || []).filter((k) => allowed(scope, itemFor(k))); return { order, positions: new Map(order.map((k, i) => [k, i + 1])) }; },
+    getRecord: (key) => records[key] || { status: 'unstarted', progress: 0 },
+    async replaceQueue(scope, next, expected) {
+      const cur = this.getQueue(scope).order;
+      if (cur.length !== expected.length || cur.some((k, i) => k !== expected[i])) return false;
+      history.push({ id: scope.id, order: queues[scope.id] || [] });
+      queues[scope.id] = [...new Set(next)].filter((k) => allowed(scope, itemFor(k)));
+      return true;
+    },
+    setStatus(list, status) { for (const i of list) records[keyOf(i)] = { status, progress: status === 'read' ? 100 : 0 }; },
+    setProgress(list, progress) { for (const i of list) records[keyOf(i)] = { ...this.getRecord(keyOf(i)), progress: Math.round(progress) }; },
+    get canUndo() { return history.length > 0; },
+    undo() { const h = history.pop(); queues[h.id] = h.order; },
+  };
+  const token = 'a'.repeat(64);
+  const api = createReadingApi({ Zotero, manager, getToken: () => token, version: '5.26.6' });
+  const auth = { authorization: 'Bearer ' + token };
+  const call = async (method, path, { query = '', data, headers = auth } = {}) => {
+    const res = await api.handle({ method, path, searchParams: new URLSearchParams(query), headers, data });
+    return { status: res.status, body: res.type.startsWith('application/json') ? JSON.parse(res.body) : res.body };
+  };
+  return { Zotero, manager, queues, records, call, token };
+}
+
+test('reading API: only callers with the token; /help is open and documents every route', async () => {
+  const { call, token } = readingApiWorld();
+  assert.equal((await call('GET', '/queue', { headers: {} })).status, 401);
+  assert.equal((await call('GET', '/queue', { headers: { authorization: 'Bearer ' + 'b'.repeat(64) } })).status, 401);
+  assert.equal((await call('GET', '/queue', { headers: { 'x-nodus-token': token } })).status, 200, 'X-Nodus-Token works too');
+  const help = await call('GET', '/help', { headers: {} });
+  assert.equal(help.status, 200);
+  for (const route of ['/collections', '/search', '/queue', '/status', '/undo']) assert.ok(help.body.includes(API_PATH + route), route + ' is documented');
+  for (const action of ['"add"', '"remove"', '"move"', '"set"', '"clear"']) assert.ok(help.body.includes(action), action + ' is documented');
+  const root = await call('GET', '');
+  assert.equal(root.status, 200);
+  assert.deepEqual(root.body.libraries.map((l) => l.libraryID), [1, 2], 'user and group libraries, no feeds');
+  assert.equal(sameToken('abc', 'abc'), true);
+  assert.equal(sameToken('abc', 'abd'), false);
+  assert.equal(sameToken('', ''), false, 'an empty token never matches');
+  assert.equal(requestToken({ authorization: 'bearer XYZ ' }), 'XYZ');
+  assert.match(newToken(), /^[0-9a-f]{64}$/);
+  assert.notEqual(newToken(), newToken());
+  // Without Web Crypto it falls back to the platform; nothing usable at all is an error, never "".
+  globalThis.Services = { uuid: { generateUUID: () => '{' + newToken().slice(0, 8) + '-' + newToken().slice(0, 4) + '-4' + newToken().slice(0, 3) + '-8' + newToken().slice(0, 3) + '-' + newToken().slice(0, 12) + '}' } };
+  try {
+    assert.match(newToken(null), /^[0-9a-f]{64}$/, 'two UUIDs from the secure generator');
+    assert.match(newToken({ getRandomValues: () => undefined }), /^[0-9a-f]{64}$/, 'a source that returns nothing is skipped');
+  }
+  finally { delete globalThis.Services; }
+  assert.throws(() => newToken(null), /No secure random source/);
+});
+
+test('reading API: add, move, remove, set and clear, in the general queue or a collection\'s', async () => {
+  const { call, queues } = readingApiWorld();
+  let res = await call('POST', '/queue', { data: { action: 'add', items: ['AAAAAAAA', 'BBBBBBBB', '3'] } });
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.items.map((i) => [i.position, i.key]), [[1, 'AAAAAAAA'], [2, 'BBBBBBBB'], [3, 'CCCCCCCC']], 'by key or by numeric id');
+  assert.deepEqual(res.body.scope, { type: 'library', libraryID: 1 });
+  assert.equal(res.body.items[0].title, 'Los años cincuenta');
+  assert.equal(res.body.items[0].year, '2020');
+  res = await call('POST', '/queue', { data: { action: 'move', items: ['CCCCCCCC'], position: 'start' } });
+  assert.deepEqual(res.body.items.map((i) => i.key), ['CCCCCCCC', 'AAAAAAAA', 'BBBBBBBB']);
+  res = await call('POST', '/queue', { data: { action: 'remove', items: ['1:AAAAAAAA'] } });
+  assert.deepEqual(res.body.items.map((i) => i.key), ['CCCCCCCC', 'BBBBBBBB'], '"libraryID:KEY" too');
+  res = await call('POST', '/queue', { data: { action: 'add', items: ['DDDDDDDD'], position: 1 } });
+  assert.deepEqual(res.body.items.map((i) => i.key), ['BBBBBBBB', 'CCCCCCCC'], 'an attachment stands for its parent, already queued: moved to the place asked');
+  res = await call('POST', '/queue', { data: { action: 'set', items: ['AAAAAAAA', 'CCCCCCCC'] } });
+  assert.deepEqual(res.body.items.map((i) => i.key), ['AAAAAAAA', 'CCCCCCCC']);
+  // A collection's queue, by name, by path or by key; it is separate from the general one.
+  res = await call('POST', '/queue', { data: { collection: 'Franquismo', action: 'add', items: ['BBBBBBBB', 'AAAAAAAA'] } });
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.scope.collection, { key: 'COLLAAAA', name: 'Franquismo', path: 'Franquismo' });
+  assert.deepEqual(queues['1:collection:COLLAAAA'], ['1:BBBBBBBB', '1:AAAAAAAA']);
+  assert.deepEqual(queues['1:library'], ['1:AAAAAAAA', '1:CCCCCCCC'], 'the general queue is untouched');
+  assert.equal((await call('GET', '/queue', { query: 'collection=Consumo' })).body.error, 'collection_ambiguous', 'two collections share the name');
+  res = await call('GET', '/queue', { query: 'collection=Franquismo / Consumo' });
+  assert.equal(res.status, 200, 'a path picks one');
+  assert.equal(res.body.scope.collection.key, 'COLLBBBB');
+  res = await call('POST', '/queue', { data: { collection: 'COLLBBBB', action: 'add', items: ['AAAAAAAA'] } });
+  assert.equal(res.status, 422);
+  assert.equal(res.body.error, 'item_outside_scope', 'only items of the collection join its queue');
+  res = await call('POST', '/queue', { data: { collection: 'Franquismo', action: 'clear' } });
+  assert.deepEqual(res.body.items, []);
+  // Wrong input says what is wrong.
+  assert.equal((await call('POST', '/queue', { data: { action: 'add', items: ['ZZZZZZZZ'] } })).body.error, 'item_not_found');
+  assert.equal((await call('POST', '/queue', { data: { action: 'shuffle', items: ['AAAAAAAA'] } })).body.error, 'bad_action');
+  assert.equal((await call('POST', '/queue', { data: { action: 'move', items: ['BBBBBBBB'], position: 1 } })).body.error, 'item_not_queued');
+  assert.equal((await call('POST', '/queue', { data: { action: 'add', items: [] } })).body.error, 'items_required');
+  assert.equal((await call('GET', '/queue', { query: 'library=9' })).body.error, 'library_not_found');
+  assert.equal((await call('DELETE', '/queue')).status, 405);
+});
+
+test('reading API: a stale "expected" changes nothing; undo, status, search and collections', async () => {
+  const { call, queues, records, manager } = readingApiWorld();
+  const first = await call('POST', '/queue', { data: { action: 'add', items: ['AAAAAAAA', 'BBBBBBBB'] } });
+  const read = await call('GET', '/queue');
+  assert.deepEqual(read.body.expected, ['1:AAAAAAAA', '1:BBBBBBBB']);
+  assert.deepEqual(first.body.expected, read.body.expected);
+  await call('POST', '/queue', { data: { action: 'remove', items: ['BBBBBBBB'] } });
+  const stale = await call('POST', '/queue', { data: { action: 'add', items: ['CCCCCCCC'], expected: read.body.expected } });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.error, 'queue_changed');
+  assert.deepEqual(queues['1:library'], ['1:AAAAAAAA']);
+  assert.equal((await call('POST', '/undo')).status, 200);
+  assert.deepEqual(queues['1:library'], ['1:AAAAAAAA', '1:BBBBBBBB'], 'undo goes through the manager\'s history');
+  let res = await call('POST', '/status', { data: { items: ['AAAAAAAA'], status: 'read' } });
+  assert.equal(res.status, 200);
+  assert.deepEqual(records['1:AAAAAAAA'], { status: 'read', progress: 100 });
+  res = await call('POST', '/status', { data: { items: ['BBBBBBBB'], progress: 40 } });
+  assert.equal(res.body.items[0].progress, 40);
+  assert.equal((await call('POST', '/status', { data: { items: ['BBBBBBBB'], status: 'done' } })).body.error, 'bad_status');
+  assert.equal((await call('POST', '/status', { data: { items: ['BBBBBBBB'], progress: 140 } })).body.error, 'bad_progress');
+  res = await call('GET', '/search', { query: 'q=españa' });
+  assert.deepEqual(res.body.items.map((i) => [i.key, i.queuePosition]), [['CCCCCCCC', null]]);
+  res = await call('GET', '/search', { query: 'q=spanish&collection=COLLBBBB' });
+  assert.deepEqual(res.body.items.map((i) => i.key), ['BBBBBBBB']);
+  assert.equal((await call('GET', '/search')).body.error, 'query_required');
+  res = await call('GET', '/collections');
+  assert.deepEqual(res.body.collections.map((c) => c.path), ['Consumo', 'Franquismo', 'Franquismo / Consumo']);
+  assert.equal(res.body.libraryQueueLength, 2);
+  manager.enabled = false;
+  assert.equal((await call('GET', '/queue')).body.error, 'reading_disabled');
+});
+
+test('reading API: routes on Zotero\'s local server, closed to web pages; Settings hands out the token', async () => {
+  const endpoints = {};
+  const Zotero = { Server: { Endpoints: endpoints }, Prefs: { get: () => 23119 } };
+  const calls = [];
+  const off = registerReadingApi(Zotero, { handle: async (req) => { calls.push(req); return { status: 200, type: 'text/plain', body: 'ok' }; } });
+  assert.deepEqual(Object.keys(endpoints).sort(), API_ROUTES.map((r) => API_PATH + r).sort());
+  const Endpoint = endpoints[API_PATH + '/queue'];
+  const proto = Endpoint.prototype;
+  assert.equal(proto.allowRequestsFromUnsafeWebContent, false, 'Zotero keeps refusing browser requests');
+  assert.equal(proto.permitBookmarklet, false);
+  assert.deepEqual(proto.supportedDataTypes, ['application/json']);
+  assert.equal(proto.init.length, 1, 'the one-argument form, which receives headers');
+  assert.deepEqual(await new Endpoint().init({ method: 'GET', searchParams: new URLSearchParams(), headers: { authorization: 'x' }, data: null }), [200, 'text/plain', 'ok']);
+  assert.equal(calls[0].path, '/queue');
+  off();
+  assert.deepEqual(Object.keys(endpoints), []);
+  const boot = readSource('zotero-plugin/bootstrap.js');
+  assert.match(boot, /if \(!Zotero\.Prefs\.get\("nodus\.api\.token"\)\) Zotero\.Prefs\.set\("nodus\.api\.token", RA\.newToken\(\)\);/);
+  assert.match(boot, /Zotero\.Prefs\.get\("nodus\.api\.enabled"\) === false \? null : RA\.registerReadingApi\(Zotero, api\)/, 'on unless turned off');
+  assert.match(boot, /registerObserver\("nodus\.api\.enabled", sync\)/);
+  assert.match(boot, /Nodus\.readingApiOff\?\.\(\); \} catch \(e\) \{ Zotero\.logError\(e\); \}/, 'shutdown takes the routes off');
+  const html = readSource('zotero-plugin/content/sidebar.html');
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  assert.match(html, /id="nd-reading-settings">[\s\S]*?<\/div>\s*<\/div>\s*<div class="nd-set-row" id="nd-api-row">/, 'right after the Reading Manager settings');
+  for (const id of ['nd-api-enable', 'nd-api-url', 'nd-api-token', 'nd-api-copy-prompt', 'nd-api-copy-token', 'nd-api-new-token']) assert.ok(html.includes('id="' + id + '"'), id);
+  assert.match(js, /\$\("#nd-api-token"\)\.textContent = token \? token\.slice\(0, 6\) \+ "…" \+ token\.slice\(-4\) : "—";/, 'the token is never shown whole');
+  assert.match(js, /"Start with: curl -s " \+ base \+ "\/help/);
+  for (const key of ['api.title', 'api.enabled', 'api.copyPrompt', 'api.copyToken', 'api.newToken', 'api.newTokenConfirm', 'api.hint', 'api.off']) {
+    assert.equal((js.match(new RegExp(`"${key.replace('.', '\\.')}": "`, 'g')) || []).length, 2, key + ' in English and Spanish');
+  }
 });

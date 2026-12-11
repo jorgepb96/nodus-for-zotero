@@ -196,7 +196,10 @@
             <button id="nd-lp-stop" class="nd-lp-act nd-lp-act--stop" type="button" data-ico="square" data-i18n-title="rp.stop" title="Stop"></button>
           </div>
           <div class="nd-lp-markbox">
-            <button id="nd-lp-mark" class="nd-lp-markbtn" type="button" data-i18n-title="rp.mark" title="Highlight this sentence in the PDF"><span class="nd-lp-markbtn-ico" data-ico="highlighter" aria-hidden="true"></span><span data-i18n="rp.markShort">Highlight this sentence</span></button>
+            <div class="nd-lp-markhist">
+              <button id="nd-lp-mark" class="nd-lp-markbtn" type="button" data-i18n-title="rp.mark" title="Highlight this sentence in the PDF"><span class="nd-lp-markbtn-ico" data-ico="highlighter" aria-hidden="true"></span><span data-i18n="rp.markShort">Highlight</span></button>
+              <button id="nd-lp-underline" class="nd-lp-markbtn" type="button" data-i18n-title="rp.underline" title="Underline this sentence in the PDF"><span class="nd-lp-markbtn-ico" data-ico="underline" aria-hidden="true"></span><span data-i18n="rp.underlineShort">Underline</span></button>
+            </div>
             <div id="nd-lp-colors" class="nd-swatches" role="radiogroup"></div>
             <div class="nd-lp-markhist">
               <button id="nd-lp-mark-undo" class="nd-lp-markbtn" type="button" data-i18n-title="rp.markUndo" title="Undo" disabled><span class="nd-lp-markbtn-ico" data-ico="undo" aria-hidden="true"></span><span data-i18n="rp.markUndo">Undo</span></button>
@@ -259,6 +262,12 @@
 
     <!-- POSTERS: posters of the document open in the reader, and their gallery -->
     <section id="nd-panel-reading" class="nd-panel nd-reading-panel" role="tabpanel" aria-labelledby="nd-tab-reading" aria-hidden="true" data-panel="reading" hidden>
+      <div class="nd-doc-card" id="nd-reading-doc">
+        <div class="nd-item-head">
+          <span class="nd-doc-ico"></span>
+          <div id="nd-reading-doc-title" class="nd-item-title"></div>
+        </div>
+      </div>
       <section id="nd-reading-state" class="nd-reading-card" hidden>
         <p id="nd-reading-status" role="status"></p>
         <button id="nd-reading-reactivate" class="nd-btn-ghost" type="button" data-i18n="readingPanel.enable" hidden>Enable Reading Manager</button>
@@ -762,6 +771,18 @@
             <label><input id="nd-reading-automatic" type="checkbox" /> <span data-i18n="reading.automatic"></span></label>
             <label><input id="nd-reading-remove" type="checkbox" /> <span data-i18n="reading.removeRead"></span></label>
             <div class="nd-set-hint" data-i18n="reading.local"></div>
+          </div>
+          <div class="nd-set-row" id="nd-api-row">
+            <div class="nd-set-label" data-i18n="api.title">Local API for AI agents</div>
+            <label><input id="nd-api-enable" type="checkbox" /> <span data-i18n="api.enabled">Let AI agents and scripts on this computer manage the reading queue</span></label>
+            <div class="nd-api-field"><span class="nd-api-key" data-i18n="api.url">Address</span><code id="nd-api-url" class="nd-api-value"></code></div>
+            <div class="nd-api-field"><span class="nd-api-key" data-i18n="api.token">Token</span><code id="nd-api-token" class="nd-api-value"></code></div>
+            <div class="nd-accent-tools">
+              <button id="nd-api-copy-prompt" class="nd-btn-ghost" type="button" data-i18n="api.copyPrompt">Copy instructions for an AI</button>
+              <button id="nd-api-copy-token" class="nd-btn-ghost" type="button" data-i18n="api.copyToken">Copy token</button>
+              <button id="nd-api-new-token" class="nd-btn-ghost" type="button" data-i18n="api.newToken">New token</button>
+            </div>
+            <div class="nd-set-hint" data-i18n="api.hint">Paste the instructions into Claude Code, Codex or any agent that can run commands: it can then list, add, remove and reorder items in the general queue or a collection's, and change their status. Only programs with the token get in; web pages never do. A new token locks out every agent that had the old one.</div>
           </div>
           <div class="nd-set-row">
             <div class="nd-set-label" data-i18n="update.title">Updates</div>

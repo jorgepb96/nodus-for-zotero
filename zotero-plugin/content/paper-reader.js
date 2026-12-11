@@ -51,6 +51,29 @@
     for (const [k, n] of counts) if (n > bestN || (n === bestN && k > best)) { best = k; bestN = n; }
     return best;
   }
+  // An OCR text layer (macOS Live Text, scanner software) estimates the type size of
+  // every line on its own: the body comes out as 11.48, 11.03, 10.62, 11.53… where a
+  // born-digital PDF sets one exact size. There, a line 4% smaller than the body says
+  // nothing (it is not a footnote), and words are placed one by one. Measured on a
+  // library sample: the commonest exact body size covers under 10% of the body letters
+  // of OCR layers and over 30% of those of born-digital PDFs.
+  function ocrSizes(pages, body) {
+    if (!body) return false;
+    const counts = new Map();
+    let n = 0;
+    for (const page of pages || []) for (const ch of page.chars || []) {
+      if (!ch || isVerticalChar(ch) || !ch.fontSize || !/\p{L}/u.test(ch.c || "")) continue;
+      const s = Number(ch.fontSize);
+      if (s < body * 0.85 || s > body * 1.15) continue;
+      const k = Math.round(s * 100);
+      counts.set(k, (counts.get(k) || 0) + 1);
+      n++;
+    }
+    if (n < 300) return false;
+    let top = 0;
+    for (const c of counts.values()) top = Math.max(top, c);
+    return top / n < 0.2;
+  }
   function modeSize(sizes) {
     const counts = new Map(); let best = 0, bestN = -1;
     for (const s of sizes) { const k = round(s); counts.set(k, (counts.get(k) || 0) + 1); }
@@ -180,7 +203,9 @@
   }
 
   // One page → paragraphs with their text and a per-text-char map back to chars.
-  function pageParagraphs(page, body) {
+  // opts.ocr: the document is an OCR text layer (ocrSizes).
+  function pageParagraphs(page, body, opts) {
+    const ocr = !!(opts && opts.ocr);
     const chars = page.chars || [];
     const out = [];
     const { order, flags } = readingOrder(chars);
@@ -223,24 +248,66 @@
     // size changes between body and small text AND there is a clear vertical gap.
     // OCR sizes wobble from line to line, so the size alone proves nothing.
     const lineInfo = new Map();
-    for (let pos = 0, from = 0, sizes = [], top = -Infinity, bottom = Infinity; pos < seq.length; pos++) {
+    const lineList = [];
+    for (let pos = 0, from = 0, sizes = [], letters = 0, top = -Infinity, bottom = Infinity; pos < seq.length; pos++) {
       const ch = chars[seq[pos]];
       if (!ch) continue;
       if (ch.fontSize && /\p{L}/u.test(ch.c || "")) sizes.push(Number(ch.fontSize));
+      if (/[\p{L}\p{N}]/u.test(ch.c || "")) letters++;
       if (ch.rect && (ch.c || "").trim()) { const r = norm4(ch.rect); top = Math.max(top, r[3]); bottom = Math.min(bottom, r[1]); }
       const f = flagsOf(seq[pos]);
       if (f.line || f.para || pos === seq.length - 1) {
         if (sizes.length && top > bottom) lineInfo.set(from, { size: modeSize(sizes), top, bottom });
-        from = pos + 1; sizes = []; top = -Infinity; bottom = Infinity;
+        if (top > bottom) lineList.push({ from, to: pos, letters, top, bottom });
+        from = pos + 1; sizes = []; letters = 0; top = -Infinity; bottom = Infinity;
       }
     }
+    // OCR specks: a fragment of three letters or fewer ("je", a stain in the margin)
+    // filed between two lines that follow each other, while it sits wholly above the
+    // line before it. It is never read, and it does not stretch its paragraph's box
+    // (which kept "… la economía | nacional, …" apart).
+    const speck = new Set();
+    for (let k = 1; k + 1 < lineList.length; k++) {
+      const prev = lineList[k - 1], l = lineList[k], next = lineList[k + 1];
+      if (l.letters > 3 || l.letters === 0) continue;
+      if (l.bottom > prev.top && next.top < prev.bottom && next.top > prev.bottom - (prev.top - prev.bottom) * 3) for (let pos = l.from; pos <= l.to; pos++) speck.add(pos);
+    }
+    // Missing spaces of an OCR layer ("lúcidoperiodistaHerbert"): its words are placed
+    // one by one, so the letters of a word touch (gap 0) and a small gap with no space
+    // is where a space was lost. Only on OCR layers where nearly every gap is 0: a
+    // born-digital page kerns and tracks its letters.
+    const gapOf = (pos) => {
+      const a = chars[seq[pos]], b = chars[seq[pos + 1]];
+      if (!a || !b || !a.rect || !b.rect || !(a.c || "").trim() || !(b.c || "").trim()) return null;
+      const f = flagsOf(seq[pos]);
+      if (f.space || f.line || f.para || f.glue || a.ignorable) return null;
+      const size = Number(a.fontSize) || 0;
+      if (!size) return null;
+      return (norm4(b.rect)[0] - norm4(a.rect)[2]) / size;
+    };
+    let wordGaps = false;
+    if (ocr) {
+      let n = 0, flush0 = 0;
+      for (let pos = 0; pos + 1 < seq.length; pos++) {
+        const g = gapOf(pos);
+        if (g == null) continue;
+        n++;
+        if (Math.abs(g) <= 0.01) flush0++;
+      }
+      wordGaps = n >= 100 && flush0 / n >= 0.9;
+    }
+    const lostSpace = (pos) => {
+      if (!wordGaps) return false;
+      const g = gapOf(pos);
+      return g != null && g >= 0.03;
+    };
     const small = (size) => !!(body && size && size < body * 0.85);
     let prevLine = null;
     for (let pos = 0; pos < seq.length; pos++) {
       const i = seq[pos];
       const ch = chars[i];
       if (!ch) continue;
-      const line = lineInfo.get(pos);
+      const line = speck.has(pos) ? null : lineInfo.get(pos);
       if (line) {
         if (cur && cur.text.trim() && prevLine && small(line.size) !== small(prevLine.size) && prevLine.bottom - line.top > body * 0.8) flush();
         prevLine = line;
@@ -258,7 +325,7 @@
       // is dropped too, and the halves are joined. At a paragraph break it stays,
       // and the joins below glue the halves.
       const splitHyphen = !ch.ignorable && f.line && !f.para && HYPHEN_RE.test(c) && /\p{L}$/u.test(cur.text) && nextIsLower(pos);
-      const skip = ch.ignorable || marker || splitHyphen;
+      const skip = ch.ignorable || marker || splitHyphen || speck.has(pos);
       if (ch.ignorable && HYPHEN_RE.test(c)) hyphenPending = true;
       else if (!skip && c.trim()) hyphenPending = false;
       if (!skip) {
@@ -284,7 +351,7 @@
       }
       // A dropped note marker still ends its word ("diaria.¹ Las"); a dropped
       // line-end hyphen joins the two halves, so it adds no space.
-      if (!ch.ignorable && !splitHyphen && !f.glue && (f.space || f.line) && cur.text && !/\s$/.test(cur.text)) { cur.text += " "; cur.locs.push(null); }
+      if (!ch.ignorable && !splitHyphen && !f.glue && (f.space || f.line || lostSpace(pos)) && cur.text && !/\s$/.test(cur.text)) { cur.text += " "; cur.locs.push(null); }
     }
     flush();
     return out;
@@ -306,12 +373,41 @@
     const height = (vb[3] - vb[1]) || 792;
     return p.firstLineBottom > vb[1] + height * 0.88 ? p.text.slice(0, p.firstLineEnd).trim() : "";
   }
+  // OCR spells a running head a little differently on each page ("Miguel Angel del
+  // Arco Blanco y Claudio Hernández Burgos", "Miguel Angel delArco Blancoy Cladio
+  // HernándezBurgos"): heads are compared without spaces, and long ones match with a
+  // letter or two off.
+  const compactHead = (key) => key.replace(/\s+/g, "");
+  function nearHead(a, b) {
+    if (a === b) return true;
+    const limit = Math.min(a.length, b.length) >= 16 ? Math.max(1, Math.floor(Math.min(a.length, b.length) * 0.08)) : 0;
+    if (!limit || Math.abs(a.length - b.length) > limit) return false;
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const row = [i];
+      let best = i;
+      for (let j = 1; j <= b.length; j++) {
+        row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        best = Math.min(best, row[j]);
+      }
+      if (best > limit) return false;
+      prev = row;
+    }
+    return prev[b.length] <= limit;
+  }
+  // The running heads found, as a set of headKey()s that also knows their OCR variants.
+  function headSet(keys) {
+    const compact = [...keys].map(compactHead);
+    return { size: compact.length, has: (key) => { const c = compactHead(key); return compact.some((k) => nearHead(k, c)); } };
+  }
   function repeatedHeads(perPage) {
     const seen = new Map();
     const note = (text, pageIndex) => {
       const key = headKey(text); if (key.length < 3) return;
-      if (!seen.has(key)) seen.set(key, new Set());
-      seen.get(key).add(pageIndex);
+      let entry = null;
+      for (const [k, set] of seen) if (nearHead(compactHead(k), compactHead(key))) { entry = set; break; }
+      if (!entry) seen.set(key, entry = new Set());
+      entry.add(pageIndex);
     };
     for (const { page, paras } of perPage) {
       const vb = page.viewBox || [0, 0, 612, 792];
@@ -324,7 +420,7 @@
     }
     const out = new Set();
     for (const [key, set] of seen) if (set.size >= 2) out.add(key);
-    return out;
+    return headSet(out);
   }
   // A running head OCR filed in the same block as the first lines of the page
   // ("REVISTA DE BOTÁNICA APLICADA 31 la floración del almendro…"): the first line goes
@@ -351,23 +447,31 @@
   // The text column(s) of each page: the extent of its full-size, multi-line body
   // paragraphs. Odd and even pages often have different margins, so a page with no
   // body paragraph of its own (a page of quotes) borrows from a page of the same parity.
-  function bodyColumns(perPage, body) {
+  // columnsOf.own(pageIndex): the page's own body paragraphs, with their top and bottom.
+  function bodyColumns(perPage, body, ocr) {
     const own = new Map();
     for (const { page, paras } of perPage) {
-      own.set(page.pageIndex, paras.filter((p) => body && p.size >= body * 0.95 && p.size <= body * 1.25 && p.text.length >= 150 && p.right > p.left)
-        .map((p) => ({ left: p.left, right: p.right })));
+      own.set(page.pageIndex, paras.filter((p) => body && p.size >= body * (ocr ? 0.9 : 0.95) && p.size <= body * 1.25 && p.text.length >= 150 && p.right > p.left)
+        .map((p) => ({ left: p.left, right: p.right, top: p.top, bottom: p.bottom })));
     }
-    return (pageIndex) => {
+    const columnsOf = (pageIndex) => {
       for (const d of [0, -2, 2, -4, 4]) { const c = own.get(pageIndex + d); if (c && c.length) return c; }
       return [];
     };
+    columnsOf.own = (pageIndex) => own.get(pageIndex) || [];
+    return columnsOf;
   }
   // A block quote: set a little smaller than the body, inset from the column on both
   // sides, two lines or more. Footnotes are just as small, but run the full width of
   // the column (at most their first line is indented); photo captions are one
   // centred line, or open with "Figure", "Table"…
   const CAPTION_RE = /^(fig(ure|ura)?|fig\.|tab(le|la)|imagen|image|l[áa]mina|plate|gr[áa]fico|chart|mapa|map|fuente|source)\b/i;
-  function isBlockQuote(p, columns, body) {
+  // A quotation may also be inset on the left only, justified to the right margin
+  // like the body (Arco Blanco & Hernández Burgos 2020): then the inset is deeper
+  // than a first-line indent, and body text of the same page runs above and below it
+  // (`ownBody`). Licence notices, cover-page blurbs and footnotes inset by a logo or a
+  // marker have no body text below them.
+  function isBlockQuote(p, columns, body, ownBody) {
     if (!body || !p.size || p.size < body * 0.75 || p.size >= body * 1.05) return false;
     if (!(p.right > p.left) || p.text.trim().length < 40 || CAPTION_RE.test(p.text.trim())) return false;
     const multiLine = (p.firstLineEnd > 0 && p.firstLineEnd < p.text.length) || p.top - p.bottom > p.size * 1.8;
@@ -376,14 +480,19 @@
     if (!col.length) return false;
     const left = Math.min(...col.map((c) => c.left)), right = Math.max(...col.map((c) => c.right));
     const width = right - left;
-    return p.left - left >= body * 1.8 && right - p.right >= body * 1.2 && p.right - p.left >= width * 0.5;
+    if (p.right - p.left < width * 0.5) return false;
+    if (p.left - left >= body * 1.8 && right - p.right >= body * 1.2) return true;
+    const between = (ownBody || []).some((b) => b.bottom >= p.top) && (ownBody || []).some((b) => b.top <= p.bottom);
+    return p.left - left >= body * 3 && between && !/^(\d{1,3}|[*†‡§]+)[\s.)]/.test(p.text.trim());
   }
-  function bodyParagraphs(pages, body) {
+  // opts.ocr: an OCR text layer (ocrSizes), whose line sizes wobble by several percent.
+  function bodyParagraphs(pages, body, opts) {
+    const ocr = !!(opts && opts.ocr);
     const kept = [];
     let keptChars = 0;
-    const perPage = pages.map((page) => ({ page, paras: pageParagraphs(page, body) }));
-    const heads = perPage.length > 1 ? repeatedHeads(perPage) : new Set();
-    const columnsOf = bodyColumns(perPage, body);
+    const perPage = pages.map((page) => ({ page, paras: pageParagraphs(page, body, { ocr }) }));
+    const heads = perPage.length > 1 ? repeatedHeads(perPage) : headSet([]);
+    const columnsOf = bodyColumns(perPage, body, ocr);
     for (const { page, paras } of perPage) {
       const vb = page.viewBox || [0, 0, 612, 792];
       const height = (vb[3] - vb[1]) || 792;
@@ -405,13 +514,15 @@
         if (p.firstLineEnd > 0 && keptChars > 2000 && isReferencesHeading(p.text.slice(0, p.firstLineEnd))) return kept;
         if (/^[\divxlcIVXLC.\s–-]+$/.test(text)) continue;
         // Indented quotations are read, though set smaller than the body.
-        const quote = !p.leadMarker && isBlockQuote(p, columns, body);
+        const quote = !p.leadMarker && isBlockQuote(p, columns, body, columnsOf.own(page.pageIndex));
         if (!quote && body && p.size && p.size < body * 0.9) continue;
         // Footnotes: in the lower half of the page and either a little smaller than
         // the body (some journals set them only ~5% smaller) or opening with a note
         // marker ("¹ …", or "1 …" in a smaller size).
         const lowerHalf = p.top < vb[1] + height * 0.5;
-        const slightlySmaller = body && p.size && p.size < body * 0.97;
+        // On an OCR layer "a little smaller" is the wobble of its size estimates: body
+        // lines at 11pt against an 11.5pt body were skipped as footnotes.
+        const slightlySmaller = body && p.size && p.size < body * (ocr ? 0.9 : 0.97);
         const opensWithNote = p.leadMarker || (/^(\d{1,3}|[*†‡§])[\s.)]/.test(text) && slightlySmaller);
         if (!quote && lowerHalf && (slightlySmaller || opensWithNote)) continue;
         // Running heads and footers: short or in another type size, in the top/bottom
@@ -419,7 +530,7 @@
         // continues from the previous page) is kept.
         const inTopBand = p.bottom > vb[1] + height * 0.91;
         const inBottomBand = p.top < vb[1] + height * 0.07;
-        const otherSize = body && p.size && Math.abs(p.size - body) > body * 0.03;
+        const otherSize = body && p.size && Math.abs(p.size - body) > body * (ocr ? 0.1 : 0.03);
         const prev = kept[kept.length - 1];
         const continues = prev && prev.pageIndex !== p.pageIndex && !/[.!?:»”"')\]]$/.test(prev.text) && /^[a-záéíóúüñàèìòùçäöß(«“"]/.test(text);
         if ((inTopBand || inBottomBand) && !continues && text.length < 160 && (otherSize || text.length < 70)) continue;
@@ -507,13 +618,15 @@
     return out;
   }
 
-  // A paragraph cut by a page break continues on the next page in lowercase.
+  // A paragraph cut by a page break continues on the next page in lowercase, or in
+  // any case after a comma or semicolon, where no paragraph ends ("… p. 138;" |
+  // "Tusell, 2005…").
   function joinAcrossPages(paragraphs) {
     const out = [];
     for (const p of paragraphs) {
       const prev = out[out.length - 1];
       if (prev && prev.pageIndex !== p.pageIndex && prev.lastPage !== p.pageIndex
-        && !OPEN_END.test(prev.text) && /^[a-záéíóúüñàèìòùçäöß(«“"]/.test(p.text)) {
+        && !OPEN_END.test(prev.text) && (/^[a-záéíóúüñàèìòùçäöß(«“"]/.test(p.text) || (/[,;]$/.test(prev.text) && /^[\p{L}\p{N}(«“"¿¡]/u.test(p.text)))) {
         if (splitWordEnd(prev, p)) {
           const tailPart = prev.parts[prev.parts.length - 1];
           if (/[-‐‑¬\u00ad]$/.test(prev.text) && tailPart.locs.length && tailPart.offset + tailPart.locs.length === prev.text.length) {
@@ -597,7 +710,8 @@
   function buildReadingPlan(pages) {
     const sorted = (pages || []).filter((p) => p && p.chars && p.chars.length).sort((a, b) => a.pageIndex - b.pageIndex);
     const body = bodyFontSize(sorted);
-    const paragraphs = joinAcrossPages(joinContinuations(mergeDropCaps(bodyParagraphs(sorted, body), body), body));
+    const ocr = ocrSizes(sorted, body);
+    const paragraphs = joinAcrossPages(joinContinuations(mergeDropCaps(bodyParagraphs(sorted, body, { ocr }), body), body));
     const sentences = [];
     paragraphs.forEach((p, pi) => {
       p.index = pi;
@@ -630,7 +744,8 @@
   //    numerals ("xıx", "xIx", "xrK", "xXx"): after "siglo" they are read as the
   //    century they can only be.
   //  - A few OCR misreadings that can only be one thing: "cl" for "el", "l859"
-  //    for "1859", "lnés" for "Inés", a dotless "ı", "vecinos,se".
+  //    for "1859", "lnés" for "Inés", a dotless "ı", "vecinos,se"; in Spanish text
+  //    "ń"/"ň" for "ñ" and "EI" for "El".
   const ROMAN_FORM = /^M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$/;
   const ROMAN_DIGIT = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
   function romanValue(token) {
@@ -700,10 +815,21 @@
     });
     return out;
   }
+  // Spanish text: two or more of its commonest little words.
+  const SPANISH_WORDS = /(?<![\p{L}\p{N}])(?:de|la|el|en|y|que|los|las|del|es|por|para|con|una|un|se|al|lo|su)(?![\p{L}\p{N}])/giu;
+  const looksSpanish = (text) => (String(text).match(SPANISH_WORDS) || []).length >= 2;
   // OCR misreadings with a single possible reading. Turkish text keeps its "ı".
   function fixOcrSlips(text) {
-    let out = String(text || "");
+    // Composed form: OCR layers often write an accent as a combining mark ("n" + U+0301).
+    let out = String(text || "").normalize("NFC");
     if (!/[ğşĞŞİ]/.test(out)) out = out.replace(/ı/g, "i");
+    if (looksSpanish(out)) {
+      out = out
+        // Apple's OCR reads ñ as ń or ň ("Espańa", "aňos"); Spanish has neither.
+        .replace(/[ńň]/g, "ñ").replace(/[ŃŇ]/g, "Ñ")
+        // "EI" (E and capital i) for "El" before a lowercase word: "EI libro".
+        .replace(/(?<![\p{L}\p{N}])EI(?=\s+\p{Ll})/gu, "El");
+    }
     return out
       // "cl" is no word; after a number it is centilitres ("Cl", chlorine, stays).
       .replace(/(?<![\p{L}\p{N}])(?<!\p{N}\s{0,2})cl(?=\s+\p{L})/gu, "el")
@@ -892,7 +1018,7 @@
   window.NodusPaperReader = {
     setAccent,
     // pure (tested)
-    bodyFontSize, pageParagraphs, bodyParagraphs, joinAcrossPages, splitSentences, spansFor, buildReadingPlan, firstParagraphFrom, firstSentenceFrom, isReferencesHeading, readingColors, readerScheme, speakerColor, mergeDropCaps, speakerPosition, joinContinuations, twoColumnPage, headKey, speechText, romanValue, centuryValue,
+    bodyFontSize, ocrSizes, pageParagraphs, bodyParagraphs, joinAcrossPages, splitSentences, spansFor, buildReadingPlan, firstParagraphFrom, firstSentenceFrom, isReferencesHeading, readingColors, readerScheme, speakerColor, mergeDropCaps, speakerPosition, joinContinuations, twoColumnPage, headKey, speechText, romanValue, centuryValue,
     // reader
     readerDoc, highlight, drawParagraphButtons, clearAll, setToolbarState, readerNotice,
   };
