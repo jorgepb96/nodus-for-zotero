@@ -4209,10 +4209,19 @@ function renderCitations(bodyEl, text, citeFn) {
   while ((m = re.exec(text)) !== null) { if (m.index > last) bodyEl.appendChild(document.createTextNode(text.slice(last, m.index))); bodyEl.appendChild(renderCite(m[1], m[2].trim(), m[3])); last = re.lastIndex; }
   if (last < text.length) bodyEl.appendChild(document.createTextNode(text.slice(last)));
 }
+// A heading the model may still write over the part it adds from its own knowledge
+// (earlier answers had one): the answer is one, so the heading line is dropped.
+const KNOWLEDGE_HEADING = /^[ \t>]*(?:#{1,6}[ \t]*)?(?:\*\*|__)?[ \t]*(?:fuera del documento|beyond the document|outside the document|conocimiento general|general knowledge)[ \t]*:?[ \t]*(?:\*\*|__)?[ \t]*:?[ \t]*$\n?/gim;
+function joinKnowledgePart(text) {
+  const value = String(text == null ? "" : text);
+  if (!/fuera del documento|beyond the document|outside the document|conocimiento general|general knowledge/i.test(value)) return value;
+  return value.replace(KNOWLEDGE_HEADING, "").replace(/\n{3,}/g, "\n\n").trim();
+}
 // Render an assistant message: formatted Markdown with clickable Nodus citation
 // chips. Falls back to plain citation rendering if the markdown module is absent.
 function renderRich(bodyEl, text, citeFn) {
   const renderCite = citeFn || makeCite;
+  text = joinKnowledgePart(text);
   bodyEl.classList.add("nd-md");
   if (NM && NM.render) { try { NM.render(bodyEl, text, renderCite, { mergeSentenceParagraphs: true }); return; } catch (e) { try { Zotero.logError(e); } catch (x) {} } }
   renderCitations(bodyEl, text, renderCite);
@@ -5114,6 +5123,9 @@ async function generateAssistant() {
       if (parsed.actions.length) display = parsed.clean || acc;
       if (requested.length) actions = requested;
     }
+    // One answer: a heading over the model's own knowledge is dropped before the
+    // answer is audited, shown, copied or saved.
+    display = joinKnowledgePart(display);
     let audit = null;
     if (NE && state.evidence && state.evidence.size) {
       // Sentences marked as the model's general knowledge are not audited (they
@@ -5180,7 +5192,12 @@ async function generateAssistant() {
 // history) are answered, not refused, in one normal answer: what comes from the
 // model's own knowledge carries the [[k:…]] mark where a citation would go, shown
 // as a chip of its own colour and kept out of the citation audit and repair.
-const GENERAL_KNOWLEDGE_SYSTEM = "GENERAL KNOWLEDGE (takes precedence over any rule that limits you to the supplied evidence): use the documents first and cite them as instructed. When the documents do not cover the question, or only partly, or the user asks for general knowledge, background, definitions or historical context, do NOT refuse: answer normally, in one integrated answer, adding what you know. Do not split the answer into separate parts or add a heading for it. Mark every sentence that relies on your own knowledge rather than the documents with the exact token [[k:modelo]] when you answer in Spanish, or [[k:model]] otherwise, placed right after that sentence like a citation. A sentence carries either document citations or that mark, never both. Never present your own knowledge as coming from the documents, and say when you are not sure. A section the user chose limits which part of the document you use, not your general knowledge.";
+const GENERAL_KNOWLEDGE_SYSTEM = "GENERAL KNOWLEDGE (takes precedence over any rule that limits you to the supplied evidence): use the documents first and cite them as instructed. When the documents do not cover the question, or only partly, or the user asks for general knowledge, background, definitions or historical context, do NOT refuse: answer in one integrated answer, adding what you reliably know. Never write a heading, label or separate part for it (no \"Fuera del documento\", no \"Beyond the document\"), even if earlier answers in this conversation did. Mark every sentence that relies on your own knowledge rather than the documents with the exact token [[k:modelo]] when you answer in Spanish, or [[k:model]] otherwise, placed right after that sentence like a citation. A sentence carries either document citations or that mark, never both.\n\nACCURACY OF GENERAL KNOWLEDGE: when a term, name or expression does not appear in the documents, do not assume it refers to something the documents discuss and do not build a link to them: say what it means in general. State only facts you are confident about. For specific facts (nicknames, slang, sayings, dates, figures, attributions) never guess or reconstruct a plausible-sounding explanation: if you do not know, say plainly that you do not know. Do not use document citations to corroborate or interpret your own knowledge, and do not relate it to the documents unless the documents themselves make that link. A section the user chose limits which part of the document you use, not your general knowledge.";
+// The conversation as the model sees it: past answers without that heading, so it
+// does not copy it.
+function historyMessages(conversation) {
+  return conversation.messages.map((m) => ({ role: m.role, content: m.role === "assistant" ? joinKnowledgePart(m.content) : m.content }));
+}
 // No context: the conversation only, with a plain-assistant instruction.
 const NO_CONTEXT_SYSTEM = "NO CONTEXT MODE (chosen by the user): no document, selection, library item or Nodus data is attached to this conversation. Answer from your general knowledge, say when you are not sure, and never invent sources, quotations, page numbers or citation tokens.";
 async function sendConnected(bodyEl, signal, docInfo, conversation, options) {
@@ -5188,7 +5205,7 @@ async function sendConnected(bodyEl, signal, docInfo, conversation, options) {
   if (ctx.noContext) {
     const payload = {
       model: state.model,
-      messages: conversation.messages.map((m) => ({ role: m.role, content: m.content })),
+      messages: historyMessages(conversation),
       context: { zoteroKey: "", attachmentKey: "", libraryId: "", sourceScope: state.sourceScope, sourceKeys: [], doi: "", title: "", selection: "", useIdeas: false, useCorpus: false, agentInstructions: [NO_CONTEXT_SYSTEM, currentModeLayer(conversation), ANSWER_FORMAT, VISUALS_SYSTEM].filter(Boolean).join("\n\n"), extraContext: "", reasoning: state.reasoning, maxTokens: state.maxTokens },
     };
     if (state.visuals.length) payload.images = state.visuals.slice(0, NV ? NV.MAX_IMAGES : 6);
@@ -5212,7 +5229,7 @@ async function sendConnected(bodyEl, signal, docInfo, conversation, options) {
   }
   const payload = {
     model: state.model,
-    messages: conversation.messages.map((m) => ({ role: m.role, content: m.content })),
+    messages: historyMessages(conversation),
     context: { zoteroKey: liveItem ? liveItem.key : "", attachmentKey: liveItem ? liveItem.attachmentKey : "", libraryId: liveItem ? liveItem.libraryId : "", sourceScope: state.sourceScope, sourceKeys, doi: liveItem ? liveItem.doi : "", title: liveItem ? liveItem.title : "", selection: state.selection || "", useIdeas: ctx.useIdeas, useCorpus: ctx.useCorpus, agentInstructions: [GENERAL_KNOWLEDGE_SYSTEM, currentModeLayer(conversation), ANSWER_FORMAT, VISUALS_SYSTEM, !options?.temporary && state.agentEnabled && NA ? NA.SYSTEM : ""].filter(Boolean).join("\n\n"), extraContext, reasoning: state.reasoning, maxTokens: state.maxTokens },
   };
   if (docInfo && docInfo.text) payload.context.evidenceText = docInfo.text;
@@ -5309,7 +5326,7 @@ async function sendStandalone(bodyEl, signal, docInfo, conversation, options) {
   const key = await NS.getKey(state.model.provider);
   const localBase = NS.getLocalBase(state.model.provider);
   let acc = "";
-  const messages = conversation.messages.map((m) => ({ role: m.role, content: m.content }));
+  const messages = historyMessages(conversation);
   const images = state.visuals.slice(0, NV ? NV.MAX_IMAGES : 6);
   let meta = await NP.chatStream(state.model, {
     system, key, localBase, maxTokens: state.maxTokens, reasoning: state.reasoning, messages, images,
@@ -5339,7 +5356,7 @@ async function sendStandaloneNoContext(bodyEl, signal, conversation) {
   const key = await NS.getKey(state.model.provider);
   const localBase = NS.getLocalBase(state.model.provider);
   let acc = "";
-  const messages = conversation.messages.map((m) => ({ role: m.role, content: m.content }));
+  const messages = historyMessages(conversation);
   const images = state.visuals.slice(0, NV ? NV.MAX_IMAGES : 6);
   await NP.chatStream(state.model, { system, key, localBase, maxTokens: state.maxTokens, reasoning: state.reasoning, messages, images },
     (delta) => { acc += delta; renderStreamingRich(bodyEl, acc); }, signal);
