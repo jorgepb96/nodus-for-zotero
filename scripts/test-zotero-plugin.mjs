@@ -6019,8 +6019,23 @@ test('chat: general knowledge is answered inline and tagged, kept out of the cit
   assert.match(js, /system \+= "\\n\\n" \+ GENERAL_KNOWLEDGE_SYSTEM;/);
   assert.match(js, /agentInstructions: \[GENERAL_KNOWLEDGE_SYSTEM, currentModeLayer\(conversation\)/);
   assert.match(js, /If evidence is insufficient, say so, and follow the GENERAL KNOWLEDGE rule below\./);
-  assert.match(js, /Do not split the answer into separate parts/);
+  assert.match(js, /Never write a heading, label or separate part for it/);
   assert.match(js, /\[\[k:modelo\]\] when you answer in Spanish, or \[\[k:model\]\] otherwise/);
+  // No made-up links or explanations when the term is not in the documents.
+  assert.match(js, /do not assume it refers to something the documents discuss/);
+  assert.match(js, /never guess or reconstruct a plausible-sounding explanation/);
+  assert.match(js, /Do not use document citations to corroborate or interpret your own knowledge/);
+  // A heading over the model's knowledge is dropped wherever the answer goes:
+  // shown, stored, and sent back as history.
+  assert.match(js, /display = joinKnowledgePart\(display\);\s*let audit = null;/);
+  assert.match(js, /function renderRich\(bodyEl, text, citeFn\) \{\s*const renderCite = citeFn \|\| makeCite;\s*text = joinKnowledgePart\(text\);/);
+  assert.equal((js.match(/historyMessages\(conversation\)[,;]/g) || []).length, 4, 'every request sends the cleaned history');
+  const join = new Function(js.match(/const KNOWLEDGE_HEADING = [^\n]+/)[0] + '\n'
+    + js.slice(js.indexOf('function joinKnowledgePart('), js.indexOf('// Render an assistant message')) + '\nreturn joinKnowledgePart;')();
+  assert.equal(join('No aparece en el texto [[e:a1]].\n\n**Fuera del documento**\n\nEra el tifus [[k:modelo]].'), 'No aparece en el texto [[e:a1]].\n\nEra el tifus [[k:modelo]].');
+  assert.equal(join('Intro.\n\n### Beyond the document:\nMore [[k:model]].'), 'Intro.\n\nMore [[k:model]].');
+  const keep = 'La obra habla del conocimiento general de la época [[e:a1]].';
+  assert.equal(join(keep), keep, 'the words inside a sentence stay');
   // A chip of its own colour, with no page and nothing to open.
   assert.match(js, /if \(kind === "k"\) \{\s*const tag = el\("span", "nd-cite nd-cite--model", t\("citation\.model"\)\);/);
   assert.match(js, /if \(kind === "k"\) return true;/, 'shown while streaming');
