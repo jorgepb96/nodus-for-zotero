@@ -1190,7 +1190,7 @@
     return [...ids];
   }
 
-  const CITE_RE = /\[\[(e|p|idea|zotero|gap):([^\]|]+?)(?:\|([^\]]+?))?\]\]/g;
+  const CITE_RE = /\[\[(e|p|idea|zotero|gap|k):([^\]|]+?)(?:\|([^\]]+?))?\]\]/g;
   function allowSet(value) {
     if (value == null) return null;
     if (value instanceof Map) return new Set(value.keys());
@@ -1230,6 +1230,12 @@
     return { text: clean, valid, invalid };
   }
 
+  // [[k:…]] marks what the model adds from its general knowledge, inline, where a
+  // citation would go. It is shown as its own chip and never audited as evidence.
+  const KNOWLEDGE_MARK = /\[\[k:[^\]]*\]\]/;
+  function knowledgeMarks(text) {
+    return (String(text || "").match(/\[\[k:[^\]]*\]\]/g) || []).length;
+  }
   function citationIds(text) {
     const out = [];
     const re = new RegExp(CITE_RE.source, "g");
@@ -1254,8 +1260,11 @@
       const lines = paragraph.split(/\n+/).filter((line) => line.trim());
       for (const line of lines) {
         const lineCites = citationIds(line);
-        const sentences = line.split(/(?<=[.!?。！？])\s+(?=[\p{Lu}\p{N}])/u);
+        const sentences = line.split(/(?<=[.!?。！？])\s+(?=[«"“'(¿¡]?[\p{Lu}\p{N}])/u);
         for (const sentence of sentences) {
+          // Marked as the model's general knowledge, with no evidence cited: not a
+          // claim about the evidence.
+          if (KNOWLEDGE_MARK.test(sentence) && !citationIds(sentence).length) continue;
           if (!isClaim(sentence)) continue;
           const ids = citationIds(sentence);
           claims.push({ text: claimText(sentence), citationIds: ids.length ? ids : lineCites });
@@ -1494,7 +1503,7 @@
     pageLabelForIndex, resolvePageIndex, buildDocumentMap, documentMapPrompt,
     classifyPositionalQuery, positionalPageHits, candidateChunkIdsForQuery,
     evidenceMap, evidencePrompt, fullTextPrompt, fullEvidencePrompt,
-    validateCitations, citationIds, splitClaims, auditTokens, supportScore, auditClaims,
+    validateCitations, citationIds, knowledgeMarks, splitClaims, auditTokens, supportScore, auditClaims,
     attachmentSignature, extractAttachment, ensureIndex, fileStamp, coverEverySource,
   };
 })();
