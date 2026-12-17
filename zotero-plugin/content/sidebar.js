@@ -382,7 +382,7 @@ const I18N = {
     "agent.targetChanged": "The active Zotero item changed. Review the action again before allowing it.",
     "evidence.noLocator": "This source is citable, but Zotero does not expose an exact EPUB/HTML passage locator for it.",
     "evidence.passageNotFound": "The document is open, but this passage could not be found in it.",
-    "citation.page": "p. {page}", "citation.source": "source", "citation.evidence": "evidence", "citation.idea": "idea", "citation.gap": "gap",
+    "citation.model": "model", "citation.modelTip": "From the model's general knowledge, not from the document", "citation.page": "p. {page}", "citation.source": "source", "citation.evidence": "evidence", "citation.idea": "idea", "citation.gap": "gap",
     "citation.unavailable": "Evidence unavailable", "citation.pending": "Validating citation…", "agent.standaloneTarget": "standalone",
     "chat.saveNote": "Save chat as note", "note.saved": "Chat saved as a Zotero note ✓", "note.empty": "Nothing to save yet — start a conversation first.",
     "settings.citeFlash": "Highlight cited passages", "settings.citeFlashHint": "Seconds the passage stays highlighted after you click a citation (0 = off, up to 10).",
@@ -745,7 +745,7 @@ const I18N = {
     "agent.targetChanged": "Cambió el ítem activo de Zotero. Revisa de nuevo la acción antes de permitirla.",
     "evidence.noLocator": "Esta fuente se puede citar, pero Zotero no expone un localizador exacto del pasaje EPUB/HTML.",
     "evidence.passageNotFound": "El documento está abierto, pero no se encontró este pasaje en él.",
-    "citation.page": "p. {page}", "citation.source": "fuente", "citation.evidence": "evidencia", "citation.idea": "idea", "citation.gap": "laguna",
+    "citation.model": "modelo", "citation.modelTip": "Del conocimiento general del modelo, no del documento", "citation.page": "p. {page}", "citation.source": "fuente", "citation.evidence": "evidencia", "citation.idea": "idea", "citation.gap": "laguna",
     "citation.unavailable": "Evidencia no disponible", "citation.pending": "Validando cita…", "agent.standaloneTarget": "independiente",
     "chat.saveNote": "Guardar chat como nota", "note.saved": "Chat guardado como nota de Zotero ✓", "note.empty": "Aún no hay nada que guardar — empieza una conversación.",
     "settings.citeFlash": "Resaltar el pasaje citado", "settings.citeFlashHint": "Segundos que el pasaje queda resaltado al pulsar una cita (0 = desactivado, máximo 10).",
@@ -3110,6 +3110,7 @@ async function repairEvidenceAnswer(answer, evidence, signal) {
     "Remove tangential claims. If the catalogue directly covers a requested named entity, list, standard or relation, use that evidence instead of saying it is absent.",
     "For every factual claim, add one or more exact [[e:ID]] tokens from the catalogue immediately after the supported sentence.",
     "A cited passage must directly entail the claim: never infer causation or a relationship merely because two facts are nearby. Never invent or alter an id. If no passage supports a claim, remove it or replace it with an explicit statement that the supplied evidence is insufficient.",
+    "Keep every sentence marked [[k:…]] exactly as it is, with its mark: it is the model's general knowledge, not a claim about the evidence.",
     "Return only the repaired answer, with no commentary or code fence.",
   ].join("\n");
   const prompt = `ANSWER TO REPAIR:\n${answer}\n\n${NE.evidencePrompt(hits)}`;
@@ -4203,7 +4204,7 @@ function addDocNote(info) {
 function renderCitations(bodyEl, text, citeFn) {
   bodyEl.textContent = "";
   const renderCite = citeFn || makeCite;
-  const re = /\[\[(e|p|idea|zotero|gap):([^\]|]+)(?:\|([^\]]+))?\]\]/g;
+  const re = /\[\[(e|p|idea|zotero|gap|k):([^\]|]+)(?:\|([^\]]+))?\]\]/g;
   let last = 0, m;
   while ((m = re.exec(text)) !== null) { if (m.index > last) bodyEl.appendChild(document.createTextNode(text.slice(last, m.index))); bodyEl.appendChild(renderCite(m[1], m[2].trim(), m[3])); last = re.lastIndex; }
   if (last < text.length) bodyEl.appendChild(document.createTextNode(text.slice(last)));
@@ -4273,6 +4274,7 @@ function currentPdfCitationLabels() {
 function streamingCitationAllowed(kind, id) {
   const key = String(id == null ? "" : id).trim();
   if (kind === "e") return !!(state.evidence && state.evidence.has(key));
+  if (kind === "k") return true;
   const allowed = state.citationAllow || emptyCitationAllow();
   if (kind === "p") return currentPdfCitationLabels().has(key);
   const bucket = kind === "idea" ? "ideas" : kind === "gap" ? "gaps" : kind;
@@ -4337,6 +4339,14 @@ async function labelEpubCitations(answer, signal) {
   } catch (e) { try { Zotero.logError(e); } catch (x) {} }
 }
 function makeCite(kind, id, label) {
+  // The model's general knowledge: a chip of its own colour, with no page and
+  // nothing to open.
+  if (kind === "k") {
+    const tag = el("span", "nd-cite nd-cite--model", t("citation.model"));
+    tag.title = t("citation.modelTip");
+    tag.setAttribute("role", "note");
+    return tag;
+  }
   const chip = el("button", "nd-cite"); chip.type = "button";
   if (kind === "e") {
     const hit = state.evidence && state.evidence.get(id);
@@ -5106,17 +5116,15 @@ async function generateAssistant() {
     }
     let audit = null;
     if (NE && state.evidence && state.evidence.size) {
-      // Only the part drawn from the documents is audited and repaired: the
-      // general-knowledge part has no citations by design, and a repair would
-      // delete it as unsupported.
-      const parts = splitGeneralKnowledge(display);
-      const general = parts.general ? validateAnswerCitations(parts.general).text : "";
-      let reviewed = auditValidatedAnswer(parts.grounded);
+      // Sentences marked as the model's general knowledge are not audited (they
+      // carry no evidence by design). An answer that has them is repaired only for
+      // invented ids, and a repair that drops a mark is not used: it would delete
+      // that knowledge as unsupported.
+      const knowledge = NE.knowledgeMarks ? NE.knowledgeMarks(display) : 0;
+      let reviewed = auditValidatedAnswer(display);
       const ctx = NS.getContext();
       const needsRepair = ctx.repair === "off" ? false
-        // A grounded part that only says the document does not cover the question
-        // has nothing to repair; invented ids are still fixed.
-        : general && !reviewed.audit.covered && !reviewed.audit.weak ? reviewed.audit.invalidCitations.length > 0
+        : knowledge ? reviewed.audit.invalidCitations.length > 0
         : ctx.repair === "always" ? (reviewed.audit.invalidCitations.length || reviewed.audit.missing || reviewed.audit.weak)
         // "auto": only pay for a repair round-trip when citations are outright
         // invalid or coverage is clearly weak — small nits aren't worth it.
@@ -5129,10 +5137,10 @@ async function generateAssistant() {
         // Never let a repair make coverage worse or replace a substantive
         // answer with a provider response that stopped midway.
         const enoughText = repaired.trim().length >= Math.min(80, Math.max(35, reviewed.text.trim().length * 0.45));
-        if (enoughText && second.audit.matchCoverage >= reviewed.audit.matchCoverage && !second.audit.invalidCitations.length) reviewed = second;
+        const keepsKnowledge = !knowledge || (NE.knowledgeMarks(repaired) >= knowledge);
+        if (enoughText && keepsKnowledge && second.audit.matchCoverage >= reviewed.audit.matchCoverage && !second.audit.invalidCitations.length) reviewed = second;
       }
-      display = general ? [reviewed.text, general].filter((part) => part.trim()).join("\n\n") : reviewed.text;
-      audit = reviewed.audit;
+      display = reviewed.text; audit = reviewed.audit;
     } else if (NE) {
       // Connected mode can return idea/page/gap/item citations even when no
       // local full-text passage was indexed. They still need the same strict
@@ -5169,18 +5177,10 @@ async function generateAssistant() {
 }
 
 // Questions the sources do not cover (general knowledge, background, definitions,
-// history) are answered, not refused: the model says the document does not cover
-// them and answers apart, under a fixed label, with no citation. The label keeps that
-// part out of the citation audit and repair, which would otherwise delete it.
-const GENERAL_KNOWLEDGE_SYSTEM = "GENERAL KNOWLEDGE (takes precedence over any rule that limits you to the supplied evidence): use the documents first, and cite them as instructed. When the user asks something the documents do not cover, or asks for general knowledge, background, definitions or historical context, do NOT refuse. Say in one short sentence that the document does not cover it, then answer from your general knowledge in a separate final part that starts with a line holding only the bold label **Fuera del documento** when you answer in Spanish, or **Beyond the document** otherwise. Never put evidence, page or item citations in that part, never present it as coming from the documents, and say when you are not sure. A section the user chose limits which part of the document you use, not your general knowledge.";
-// The part of an answer written from general knowledge, from its label to the end.
-const GENERAL_KNOWLEDGE_LABEL = /^[ \t>]*(?:#{1,6}[ \t]*)?(?:\*\*|__)?[ \t]*(?:fuera del documento|beyond the document)\b[^\n]*$/im;
-function splitGeneralKnowledge(text) {
-  const value = String(text || "");
-  const match = GENERAL_KNOWLEDGE_LABEL.exec(value);
-  if (!match) return { grounded: value, general: "" };
-  return { grounded: value.slice(0, match.index).replace(/\s+$/, ""), general: value.slice(match.index) };
-}
+// history) are answered, not refused, in one normal answer: what comes from the
+// model's own knowledge carries the [[k:…]] mark where a citation would go, shown
+// as a chip of its own colour and kept out of the citation audit and repair.
+const GENERAL_KNOWLEDGE_SYSTEM = "GENERAL KNOWLEDGE (takes precedence over any rule that limits you to the supplied evidence): use the documents first and cite them as instructed. When the documents do not cover the question, or only partly, or the user asks for general knowledge, background, definitions or historical context, do NOT refuse: answer normally, in one integrated answer, adding what you know. Do not split the answer into separate parts or add a heading for it. Mark every sentence that relies on your own knowledge rather than the documents with the exact token [[k:modelo]] when you answer in Spanish, or [[k:model]] otherwise, placed right after that sentence like a citation. A sentence carries either document citations or that mark, never both. Never present your own knowledge as coming from the documents, and say when you are not sure. A section the user chose limits which part of the document you use, not your general knowledge.";
 // No context: the conversation only, with a plain-assistant instruction.
 const NO_CONTEXT_SYSTEM = "NO CONTEXT MODE (chosen by the user): no document, selection, library item or Nodus data is attached to this conversation. Answer from your general knowledge, say when you are not sure, and never invent sources, quotations, page numbers or citation tokens.";
 async function sendConnected(bodyEl, signal, docInfo, conversation, options) {
@@ -14415,7 +14415,9 @@ function renderOutlineControls() {
   const showCollapsed = canCollapse && outlineState.collapsed && !busy;
   if (controls) controls.hidden = showCollapsed;
   if (collapsedBox) collapsedBox.hidden = !showCollapsed;
-  if (collapse) { collapse.hidden = !canCollapse || busy; collapse.setAttribute("aria-expanded", showCollapsed ? "false" : "true"); }
+  // Collapsed, the row's own button reopens the controls: the corner chevron would
+  // sit on top of it.
+  if (collapse) { collapse.hidden = !canCollapse || busy || showCollapsed; collapse.setAttribute("aria-expanded", showCollapsed ? "false" : "true"); }
   if (expand) expand.hidden = !showCollapsed;
   const summary = $("#nd-ol-c-summary");
   if (summary) {
@@ -14533,7 +14535,7 @@ function wireOutline() {
   set("#nd-ol-locate", "locate", 15);
   set("#nd-ol-regen", "refresh", 15);
   set("#nd-ol-collapse", "chevron", 14);
-  set("#nd-ol-expand", "sliders", 15);
+  set("#nd-ol-expand", "chevron", 14);
   set("#nd-ol-generate", "sparkles", 18);
   set("#nd-ol-add .nd-ol-add-ico", "plus", 14);
   set("#nd-ol-empty .nd-ol-empty-ico", "outline", 34);

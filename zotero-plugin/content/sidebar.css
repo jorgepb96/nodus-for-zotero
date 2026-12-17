@@ -256,6 +256,10 @@ body {
 .nd-cite { border: 0; font: inherit; }
 .nd-cite:disabled { cursor: default; opacity: .72; }
 .nd-cite--pending { border: 1px dashed var(--nd-accent-line); }
+/* The model's general knowledge: same chip, its own colour, nothing to click. */
+.nd-cite--model { background: rgba(37, 99, 235, 0.11); color: #1d4ed8; cursor: help; }
+.nd-cite--model:hover { background: rgba(37, 99, 235, 0.18); }
+@media (prefers-color-scheme: dark) { .nd-cite--model { background: rgba(96, 165, 250, 0.16); color: #93c5fd; } .nd-cite--model:hover { background: rgba(96, 165, 250, 0.24); } }
 
 #nd-selection {
   font-size: 11px; padding: 6px 8px; border-left: 3px solid var(--nd-accent); background: var(--nd-card);
@@ -1874,6 +1878,13 @@ input.nd-cn-input { min-height: 34px; resize: none; }
 .nd-ol-collapsed-ico { display: inline-flex; color: #059669; }
 .nd-ol-collapsed-ico svg { width: 14px; height: 14px; }
 .nd-ol-c-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The collapsed row's reopen button: the corner chevron's look, pointing up, in the row. */
+.nd-ol-expand {
+  flex: 0 0 auto; width: 24px; height: 22px; padding: 0; border: 1px solid var(--nd-border); border-radius: 6px;
+  background: var(--nd-card); color: var(--nd-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.nd-ol-expand:hover { color: var(--nd-fg); border-color: var(--nd-accent-line); background: var(--nd-accent-soft); }
+.nd-ol-expand svg { width: 14px; height: 14px; transform: rotate(180deg); }
 .nd-ol-menu {
   position: fixed; z-index: 70; min-width: 214px; max-width: min(280px, calc(100vw - 20px));
   max-height: min(420px, 70vh); overflow-y: auto; padding: 4px; background: var(--nd-bg);

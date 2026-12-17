@@ -6011,22 +6011,38 @@ test('outline: long documents are read in bounded groups that keep every page', 
   }
 });
 
-test('chat: questions the document does not cover get a general-knowledge answer, kept out of the citation repair', () => {
+test('chat: general knowledge is answered inline and tagged, kept out of the citation audit and repair', () => {
   const js = readSource('zotero-plugin/content/sidebar.js');
+  const css = readSource('zotero-plugin/content/sidebar.css');
   // Both chat paths carry the rule: Standalone in its system prompt, Linked in the
   // instructions Nodus appends after its own grounding rules.
   assert.match(js, /system \+= "\\n\\n" \+ GENERAL_KNOWLEDGE_SYSTEM;/);
   assert.match(js, /agentInstructions: \[GENERAL_KNOWLEDGE_SYSTEM, currentModeLayer\(conversation\)/);
   assert.match(js, /If evidence is insufficient, say so, and follow the GENERAL KNOWLEDGE rule below\./);
-  assert.match(js, /let reviewed = auditValidatedAnswer\(parts\.grounded\);/);
-  // The splitter, run as written.
-  const label = js.match(/const GENERAL_KNOWLEDGE_LABEL = [^\n]+/)[0];
-  const fn = js.slice(js.indexOf('function splitGeneralKnowledge('), js.indexOf('// No context: the conversation only'));
-  const split = new Function(label + '\n' + fn + '\nreturn splitGeneralKnowledge;')();
-  const answer = 'El documento no trata esta enfermedad.\n\n**Fuera del documento**\nEn la posguerra española el tifus exantemático…';
-  assert.deepEqual(split(answer), { grounded: 'El documento no trata esta enfermedad.', general: '**Fuera del documento**\nEn la posguerra española el tifus exantemático…' });
-  assert.equal(split('### Beyond the document\nText').grounded, '');
-  assert.equal(split('Una respuesta citada [[e:a1]]. Habla de lo que queda fuera del documento en la página 3.').general, '', 'the words inside a sentence are not the label');
+  assert.match(js, /Do not split the answer into separate parts/);
+  assert.match(js, /\[\[k:modelo\]\] when you answer in Spanish, or \[\[k:model\]\] otherwise/);
+  // A chip of its own colour, with no page and nothing to open.
+  assert.match(js, /if \(kind === "k"\) \{\s*const tag = el\("span", "nd-cite nd-cite--model", t\("citation\.model"\)\);/);
+  assert.match(js, /if \(kind === "k"\) return true;/, 'shown while streaming');
+  assert.match(js, /const re = \/\\\[\\\[\(e\|p\|idea\|zotero\|gap\|k\):/);
+  assert.match(css, /\.nd-cite--model \{/);
+  // Repair only for invented ids, and never one that drops a mark.
+  assert.match(js, /: knowledge \? reviewed\.audit\.invalidCitations\.length > 0/);
+  assert.match(js, /const keepsKnowledge = !knowledge \|\| \(NE\.knowledgeMarks\(repaired\) >= knowledge\);/);
+  // The evidence module: the mark is a valid citation and its sentence is no claim.
+  const E = loadModule('evidence.js').NodusEvidence;
+  const answer = 'El documento describe el Frente de Juventudes como organización juvenil del régimen [[e:a1]]. «FJ» es la abreviatura habitual de Frente de Juventudes, creado en 1940 por ley [[k:modelo]].';
+  assert.equal(E.knowledgeMarks(answer), 1);
+  const checked = E.validateCitations(answer, { evidence: ['a1'] });
+  assert.equal(checked.invalid.length, 0);
+  assert.match(checked.text, /\[\[k:modelo\]\]/);
+  const claims = E.splitClaims(answer);
+  assert.equal(claims.length, 1, 'only the document sentence is audited');
+  assert.match(claims[0].text, /Frente de Juventudes como organización/);
+  // Markdown turns it into a chip like any other citation.
+  const M = loadModule('markdown.js').NodusMarkdown;
+  const spans = JSON.parse(JSON.stringify(M.parseInline('Texto [[k:modelo]].')));
+  assert.deepEqual(spans[1], { type: 'cite', kind: 'k', id: 'modelo' });
 });
 
 test('outline: structural reading sends headings that start in the middle of a page', () => {
@@ -6563,6 +6579,10 @@ test('outline: the UI is a sidebar tool with its own tab, card, fixed controls a
   assert.match(html, /id="nd-ol-generate" class="nd-sendbtn nd-ol-send"/, 'the red circular action');
   assert.match(html, /<footer id="nd-ol-foot" class="nd-ol-foot">[\s\S]{0,220}id="nd-ol-controls"/, 'controls pinned to the bottom');
   assert.match(html, /id="nd-ol-collapse"[^>]*aria-controls="nd-ol-controls"/, 'the controls can be collapsed');
+  // Collapsed, one button reopens the controls, inside the row: the corner chevron
+  // is hidden so it never sits on top of it.
+  assert.match(js, /collapse\.hidden = !canCollapse \|\| busy \|\| showCollapsed;/);
+  assert.match(html, /<button id="nd-ol-expand" class="nd-ol-expand" type="button"/);
   assert.match(html, /<div id="nd-ol-tree" class="nd-ol-tree" role="tree"/);
   assert.match(css, /\.nd-outline-panel \{ padding: 0 var\(--nd-sb, 0px\) 0 0; gap: 0; overflow: hidden; \}/);
   assert.match(css, /\.nd-ol-scroll \{ position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto;/, 'the tree scrolls on its own');
