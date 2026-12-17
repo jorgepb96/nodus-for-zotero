@@ -2417,7 +2417,7 @@ test('chat: figure instructions reach both modes; stop, history and autoscroll b
   const js = readSource('zotero-plugin/content/sidebar.js');
   const css = readSource('zotero-plugin/content/sidebar.css');
   assert.match(js, /system \+= "\\n\\n" \+ VISUALS_SYSTEM;/, 'standalone prompt offers figures');
-  assert.match(js, /agentInstructions: \[currentModeLayer\(conversation\), ANSWER_FORMAT, VISUALS_SYSTEM, !options\?\.temporary && state\.agentEnabled && NA \? NA\.SYSTEM : ""\]/, 'Link mode carries them in the slot the server appends');
+  assert.match(js, /agentInstructions: \[GENERAL_KNOWLEDGE_SYSTEM, currentModeLayer\(conversation\), ANSWER_FORMAT, VISUALS_SYSTEM, !options\?\.temporary && state\.agentEnabled && NA \? NA\.SYSTEM : ""\]/, 'Link mode carries them in the slot the server appends');
   assert.match(js, /set\("#nd-stop", "square", 22\)/, 'stop square is drawn large');
   assert.match(js, /function thinkBarsSvg\(level, size\)/, 'thinking level drawn as three bars');
   assert.match(js, /btnIco\.innerHTML = thinkBarsSvg\(state\.reasoning, 15\)/);
@@ -3646,7 +3646,7 @@ test('chat modes: a role layer after the fixed rules, chosen per chat, in both m
   const html = readSource('zotero-plugin/content/sidebar.html');
   // Standalone: after the base rules; Linked: in agentInstructions, which Nodus appends after its own rules.
   assert.match(js, /const modeLayer = currentModeLayer\(conversation\);\s*if \(modeLayer\) system \+= "\\n\\n" \+ modeLayer;\s*system \+= "\\n\\n" \+ ANSWER_FORMAT;\s*system \+= "\\n\\n" \+ VISUALS_SYSTEM;/);
-  assert.match(js, /agentInstructions: \[currentModeLayer\(conversation\), ANSWER_FORMAT, VISUALS_SYSTEM/);
+  assert.match(js, /agentInstructions: \[GENERAL_KNOWLEDGE_SYSTEM, currentModeLayer\(conversation\), ANSWER_FORMAT, VISUALS_SYSTEM/);
   // Per conversation, remembered for new chats, kept by the history compactor.
   assert.match(js, /chatMode: state\.chatMode \|\| "research", sourceScope: state\.sourceScope,/);
   assert.match(js, /if \(state\.conv\) \{ state\.conv\.chatMode = id;/);
@@ -6011,6 +6011,83 @@ test('outline: long documents are read in bounded groups that keep every page', 
   }
 });
 
+test('chat: questions the document does not cover get a general-knowledge answer, kept out of the citation repair', () => {
+  const js = readSource('zotero-plugin/content/sidebar.js');
+  // Both chat paths carry the rule: Standalone in its system prompt, Linked in the
+  // instructions Nodus appends after its own grounding rules.
+  assert.match(js, /system \+= "\\n\\n" \+ GENERAL_KNOWLEDGE_SYSTEM;/);
+  assert.match(js, /agentInstructions: \[GENERAL_KNOWLEDGE_SYSTEM, currentModeLayer\(conversation\)/);
+  assert.match(js, /If evidence is insufficient, say so, and follow the GENERAL KNOWLEDGE rule below\./);
+  assert.match(js, /let reviewed = auditValidatedAnswer\(parts\.grounded\);/);
+  // The splitter, run as written.
+  const label = js.match(/const GENERAL_KNOWLEDGE_LABEL = [^\n]+/)[0];
+  const fn = js.slice(js.indexOf('function splitGeneralKnowledge('), js.indexOf('// No context: the conversation only'));
+  const split = new Function(label + '\n' + fn + '\nreturn splitGeneralKnowledge;')();
+  const answer = 'El documento no trata esta enfermedad.\n\n**Fuera del documento**\nEn la posguerra española el tifus exantemático…';
+  assert.deepEqual(split(answer), { grounded: 'El documento no trata esta enfermedad.', general: '**Fuera del documento**\nEn la posguerra española el tifus exantemático…' });
+  assert.equal(split('### Beyond the document\nText').grounded, '');
+  assert.equal(split('Una respuesta citada [[e:a1]]. Habla de lo que queda fuera del documento en la página 3.').general, '', 'the words inside a sentence are not the label');
+});
+
+test('outline: structural reading sends headings that start in the middle of a page', () => {
+  const O = outlineApi();
+  // An article: sections begin halfway down the page, far past its first 1100 characters.
+  const prose = (n) => Array.from({ length: n }, () => 'The analysis of the archival sources shows a consistent pattern across the cases studied.').join('\n');
+  const pages = Array.from({ length: 24 }, (_, i) => ({ pageIndex: i, pageLabel: String(i + 1), text: prose(20) + '\n\n' + (i + 1) + '.2 Section heading ' + (i + 1) + '\n' + prose(20) }));
+  const groups = O.pageGroups(pages, { mode: 'structural', maxGroups: 10 });
+  const text = groups.map((group) => group.text).join('\n');
+  for (let i = 1; i <= 24; i++) assert.ok(text.includes(i + '.2 Section heading ' + i), 'heading on page ' + i + ' reaches the model');
+  for (const group of groups) assert.ok(group.text.length < 52000, 'a request stays inside the budget');
+  // A very long book: pages are condensed, yet the mid-page headings survive.
+  const book = Array.from({ length: 400 }, (_, i) => ({ pageIndex: i, pageLabel: String(i + 1), text: prose(20) + '\n' + (i + 1) + '.3 Deep heading ' + (i + 1) + '\n' + prose(20) }));
+  const bookGroups = O.pageGroups(book, { mode: 'structural', maxGroups: 10 });
+  assert.ok(bookGroups.length <= 10);
+  const bookText = bookGroups.map((group) => group.text).join('\n');
+  for (let i = 1; i <= 400; i++) assert.ok(bookText.includes(i + '.3 Deep heading ' + i), 'condensed page ' + i + ' keeps its heading');
+  for (const group of bookGroups) assert.ok(group.text.length < 60000);
+});
+
+test('outline: heading-like lines are told apart from prose', () => {
+  const O = outlineApi();
+  assert.ok(O.headingLineScore('2.1 Fuentes y método', 'fin de la frase.', 'El corpus') > 0);
+  assert.ok(O.headingLineScore('CAPÍTULO III', '', 'La guerra') > 0);
+  assert.ok(O.headingLineScore('Conclusiones', 'se ha visto.', 'En suma') > 0);
+  assert.ok(O.headingLineScore('La imagen de España en los viajeros', 'como se ha dicho.', 'Durante la posguerra') > 0);
+  assert.equal(O.headingLineScore('and the results of the analysis show that the cases differ in', 'the first', 'several ways.'), 0);
+  assert.equal(O.headingLineScore('this is the end of a sentence.', 'x', 'Y'), 0);
+  assert.equal(O.headingLineScore('42', '', ''), 0);
+  const condensed = O.condensePage('Opening line\n' + 'word '.repeat(600) + '\n3.4 Hidden section\n' + 'word '.repeat(600), 900);
+  assert.ok(condensed.length <= 900);
+  assert.match(condensed, /^Opening line/);
+  assert.match(condensed, /\n3\.4 Hidden section/);
+  assert.match(condensed, /\[…\]/);
+});
+
+test('outline: a reply cut by the token limit keeps the finished entries', () => {
+  const O = outlineApi();
+  const cut = '{"entries":[{"title":"1. Introducción","level":0,"page":"1"},{"title":"1.1 Fuentes","level":1,"page":"2"},{"title":"1.2 Mét';
+  assert.deepEqual(Array.from(O.readEntries(O.parseJson(cut)), (entry) => entry.title), ['1. Introducción', '1.1 Fuentes']);
+  assert.equal(O.parseJson('no json here'), null);
+});
+
+test('outline: body headings join the printed contents in page order, without repeats', () => {
+  const O = outlineApi();
+  const toc = [
+    { title: '1. Introducción', level: 0, pageIndex: 2 },
+    { title: '2. Viajeros', level: 0, pageIndex: 10 },
+    { title: 'Conclusiones', level: 0, pageIndex: 30 },
+  ];
+  const body = [
+    { title: 'Introducción', level: 0, pageIndex: 2 },
+    { title: '1.1 Fuentes', level: 1, pageIndex: 4 },
+    { title: '2.1 Británicos', level: 1, pageIndex: 12 },
+    { title: 'Conclusiones', level: 1, pageIndex: 14 },
+    { title: '2.2 Franceses', level: 1, pageIndex: 18 },
+  ];
+  assert.deepEqual(Array.from(O.mergeEntries(toc, body), (entry) => entry.title),
+    ['1. Introducción', '1.1 Fuentes', '2. Viajeros', '2.1 Británicos', 'Conclusiones', '2.2 Franceses', 'Conclusiones']);
+});
+
 test('outline: a short PDF fits in one model request in both modes', () => {
   const O = outlineApi();
   const pages = Array.from({ length: 5 }, (_, pageIndex) => ({
@@ -6178,7 +6255,7 @@ test('outline: generation reads in bounded parts, validates every position and u
   const model = readSource('zotero-plugin/content/outline.js');
   // Bounded page groups, not the whole book in one request.
   assert.match(js, /const groups = NO\.pageGroups\(source\.pages, \{ mode: "thematic", pageWindow: 5000, maxGroups: 10 \}\);/);
-  assert.match(js, /const groups = NO\.pageGroups\(source\.pages, \{ mode: "structural", pageWindow: 1100, maxGroups: 10 \}\);/);
+  assert.match(js, /const groups = NO\.pageGroups\(source\.pages, \{ mode: "structural", maxGroups: 10 \}\);/);
   assert.match(model, /const MAX_GROUPS = 10;/);
   assert.match(model, /const GROUP_BUDGET = 48000;/);
   // Original titles and positions: printed contents and verbatim headings.

@@ -33,12 +33,15 @@
   const MAX_LEVEL = 6;
   const MAX_TITLE = 160;
   // Pages are grouped so that one request carries at most this much text. Themed
-  // reading uses the whole page within the group budget; structural reading also
-  // keeps each page's opening (where headings start) even in very long books.
+  // reading uses the whole page within the group budget. Structural reading sends
+  // whole pages too, because a section can start anywhere on a page: when a very long
+  // book makes a page too big for its share, the page keeps its opening and every
+  // line that looks like a heading, and only prose is left out.
   const GROUP_BUDGET = 48000;
   const TARGET_GROUP_CHARS = 18000;
+  const STRUCTURAL_TARGET_CHARS = 36000;
   const MAX_GROUPS = 10;
-  const STRUCTURAL_PAGE_WINDOW = 1100;
+  const STRUCTURAL_PAGE_WINDOW = 8000;
   const THEMATIC_PAGE_WINDOW = 5000;
   const TOC_MAX_PAGES = 6;
 
@@ -196,6 +199,63 @@
   }
 
   // ── grouping pages into bounded requests ────────────────────────────────────
+  // A line that could be a heading in the middle of a page: numbered, a known
+  // section word, a chapter/part label, set in capitals, or a short line standing on
+  // its own between sentences. Body sentences rarely pass; the model decides.
+  const HEADING_LABEL = /^(?:chapter|cap[ií]tulo|part|parte|section|secci[oó]n|book|libro|appendix|ap[eé]ndice|anexo)\b/i;
+  const HEADING_NUMBER = /^(?:\d{1,3}(?:\.\d{1,3}){0,4}\.?|[ivxlcdm]{1,6}\.|[A-Z]\.|\(?[a-z0-9]\))\s+\S/i;
+  function headingLineScore(line, before, after) {
+    const text = String(line || "").trim();
+    if (text.length < 3 || text.length > 140) return 0;
+    if (/^\d+$/.test(text) || /^[ivxlcdm]+$/i.test(text)) return 0;
+    const count = text.split(/\s+/).length;
+    if (count > 16) return 0;
+    if (/(?:\.{3,}|…{2,}|·{2,})\s*\S*$/.test(text)) return 0;
+    const letters = text.replace(/[^A-Za-zÀ-ÿ]/g, "");
+    if (!letters) return 0;
+    if (HEADING_NUMBER.test(text) && count <= 14) return 3;
+    if (HEADING_LABEL.test(text) || HEADING_WORD.test(text)) return 3;
+    const closes = /[.,;]$/.test(text);
+    if (letters.length >= 3 && letters === letters.toUpperCase() && !closes) return 2;
+    const opensUpper = /^[«"“'(¿¡]?[A-ZÀ-Þ]/.test(text);
+    const standsAlone = !before || /[.:!?»"”)]$/.test(String(before).trim()) || String(before).trim().length < 40;
+    const nextStarts = !after || /^[«"“'(¿¡]?[A-ZÀ-Þ0-9]/.test(String(after).trim());
+    if (opensUpper && !closes && count <= 12 && standsAlone && nextStarts) return 1;
+    return 0;
+  }
+  // A page within `limit` characters. Short pages are sent whole; a long one keeps its
+  // opening and then the lines that may be headings (strongest first when even those
+  // do not fit), in their printed order, with "[…]" where prose was left out.
+  function condensePage(body, limit) {
+    const text = String(body || "");
+    const max = Math.max(200, Number(limit) || 0);
+    if (text.length <= max) return text;
+    const head = text.slice(0, Math.floor(max * 0.4)).replace(/\s+\S*$/, "");
+    const lines = text.slice(head.length).split(/\n/);
+    const candidates = [];
+    for (let i = 0; i < lines.length; i++) {
+      const score = headingLineScore(lines[i], lines[i - 1], lines[i + 1]);
+      if (score) candidates.push({ i, score, text: lines[i].trim() });
+    }
+    let room = max - head.length - 8;
+    const kept = new Set();
+    for (const score of [3, 2, 1]) {
+      for (const c of candidates) {
+        if (c.score !== score || room < c.text.length + 8) continue;
+        kept.add(c.i); room -= c.text.length + 8;
+      }
+    }
+    if (!kept.size) return text.slice(0, max).replace(/\s+\S*$/, "") + " […]";
+    let out = head;
+    let last = -1;
+    for (let i = 0; i < lines.length; i++) {
+      if (!kept.has(i)) continue;
+      out += (i === last + 1 && last >= 0 ? "\n" : "\n[…]\n") + lines[i].trim();
+      last = i;
+    }
+    return out + (last < lines.length - 1 ? "\n[…]" : "");
+  }
+
   // Every page appears in exactly one group; the groups are balanced by page count and
   // each page is cut to a window that fits the group budget. Nothing is dropped, and the
   // number of requests stays at or below MAX_GROUPS.
@@ -206,9 +266,10 @@
     const budget = Math.max(4000, Number(opts.budget) || GROUP_BUDGET);
     const windowChars = Math.max(300, Number(opts.pageWindow) || (opts.mode === "structural" ? STRUCTURAL_PAGE_WINDOW : THEMATIC_PAGE_WINDOW));
     const estimatedChars = list.reduce((chars, page) => chars + Math.min(String(page.text).length, windowChars) + 60, 0);
-    const targetPages = opts.mode === "structural" ? 16 : 8;
+    const structural = opts.mode === "structural";
+    const targetPages = structural ? 16 : 8;
     const requestedGroups = Math.max(Math.ceil(list.length / targetPages),
-      Math.ceil(estimatedChars / Math.min(TARGET_GROUP_CHARS, budget)));
+      Math.ceil(estimatedChars / Math.min(structural ? STRUCTURAL_TARGET_CHARS : TARGET_GROUP_CHARS, budget)));
     const groups = Math.max(1, Math.min(MAX_GROUPS, Number(opts.maxGroups) || MAX_GROUPS, list.length, requestedGroups));
     const out = [];
     for (let g = 0; g < groups; g++) {
@@ -216,12 +277,14 @@
       const to = Math.floor(((g + 1) * list.length) / groups);
       const slice = list.slice(from, to);
       if (!slice.length) continue;
-      // Keeping at least the opening of every page matters for headings; for thematic
-      // reading the budget is shared so that each page shows as much prose as fits.
+      // The budget is shared by the group's pages. A page over its share keeps its
+      // headings (structural) or as much of its opening prose as fits (thematic).
       const perPage = Math.max(280, Math.min(windowChars, Math.floor(budget / slice.length)));
       const text = slice.map((page) => {
         const body = String(page.text || "").replace(/\u0000/g, "").replace(/[ \t]+\n/g, "\n").trim();
-        const cut = body.length > perPage ? body.slice(0, perPage).replace(/\s+\S*$/, "") + " […]" : body;
+        const cut = body.length <= perPage ? body
+          : structural ? condensePage(body, perPage)
+            : body.slice(0, perPage).replace(/\s+\S*$/, "") + " […]";
         const label = page.pageLabel ? " · printed \"" + page.pageLabel + "\"" : "";
         return "=== physical page " + (Number(page.pageIndex) + 1) + label + " ===\n" + cut;
       }).join("\n\n");
@@ -251,7 +314,8 @@
     const system = [
       "You build the STRUCTURAL outline of a document: the headings its author actually printed.",
       "Reproduce ONLY headings that appear literally in the supplied text. Never invent, translate, paraphrase, shorten, split or merge a heading. Keep its own numbering, capitalisation and spelling, in the document's original language.",
-      "Use level 0 for chapters or main headings, 1 for sections and 2 for subsections. Infer the level from numbering and typography.",
+      "List EVERY heading in the excerpt, in order: chapters, sections, subsections and lower levels alike. A heading can start anywhere on a page, not only at its top. \"[…]\" marks body text left out of a long page.",
+      "Use level 0 for chapters or main headings, 1 for sections, 2 for subsections and 3 for anything deeper. Infer the level from numbering (1, 1.1, 1.1.1…) and typography.",
       "Ignore running headers and footers, page numbers, table and figure captions, reference entries and anything that is not a heading.",
       "For each heading give the PHYSICAL page number where it starts (the number shown after \"physical page \").",
       "Return JSON only, exactly: {\"entries\":[{\"title\":\"…\",\"level\":0,\"page\":\"12\"}]}. If there are no headings, return {\"entries\":[]}.",
@@ -290,7 +354,37 @@
     if (start < 0 || end <= start) return null;
     const body = s.slice(start, end + 1);
     try { return JSON.parse(body); } catch (e) {}
-    try { return JSON.parse(body.replace(/,\s*([}\]])/g, "$1")); } catch (e) { return null; }
+    try { return JSON.parse(body.replace(/,\s*([}\]])/g, "$1")); } catch (e) {}
+    // A reply cut off by the token limit: keep every entry that was finished.
+    const open = body.search(/\[\s*\{/);
+    if (open < 0) return null;
+    const array = body.slice(open);
+    for (let end = array.lastIndexOf("}"); end > 0; end = array.lastIndexOf("}", end - 1)) {
+      try {
+        const items = JSON.parse(array.slice(0, end + 1) + "]");
+        if (Array.isArray(items)) return { entries: items };
+      } catch (e) {}
+    }
+    return null;
+  }
+  // Headings found in the body added to those of the printed contents (or of an
+  // earlier pass): each goes after the last entry that starts on or before its page,
+  // so the author's order is kept and the subsections land under their chapter. A
+  // heading already listed near the same page (with or without its number) is not
+  // repeated; the same title elsewhere in the book is a different section.
+  function mergeEntries(primary, extra) {
+    const out = (Array.isArray(primary) ? primary : []).slice();
+    const bare = (title) => matchKey(title).replace(/^\d+/, "");
+    for (const entry of Array.isArray(extra) ? extra : []) {
+      if (!entry || !entry.title) continue;
+      const key = bare(entry.title);
+      const page = Number(entry.pageIndex) || 0;
+      if (!key || out.some((row) => bare(row.title) === key && Math.abs((Number(row.pageIndex) || 0) - page) <= 1)) continue;
+      let at = out.length;
+      while (at > 0 && (Number(out[at - 1].pageIndex) || 0) > page) at--;
+      out.splice(at, 0, entry);
+    }
+    return out;
   }
   // The model's reply, whatever wrapper it used, as flat entries.
   function readEntries(raw) {
@@ -1059,8 +1153,8 @@
   window.NodusOutline = {
     MODES, MAX_LEVEL, SCHEMA, LANG_NAMES,
     clipTitle, matchKey, words, romanToInt, isPageLabel, pageLabelAt, physicalPage, resolvePage,
-    detectTocPages, inferPageLabels, pageGroups,
-    structuralPrompt, tocPrompt, thematicPrompt, parseJson, readEntries,
+    detectTocPages, inferPageLabels, pageGroups, headingLineScore, condensePage,
+    structuralPrompt, tocPrompt, thematicPrompt, parseJson, readEntries, mergeEntries,
     layoutLines, textPagesFromLayout, lineMetrics, repeatedLineKeys, headingNumber,
     headingEntriesFromLayout, printedTocEntries, detectLocalOutline,
     normalizedPages, titleOnPage, findTitlePage, normalizeLevels,
