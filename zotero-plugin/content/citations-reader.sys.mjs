@@ -42,6 +42,12 @@ const LAYER_CSS = `
 .${LAYER}[data-style=underline][data-rot="180"] .nsc-r{border-bottom-width:0;border-top-width:1.5px}
 .${LAYER}[data-style=underline][data-rot="270"] .nsc-r{border-bottom-width:0;border-right-width:1.5px}
 .${LAYER}[data-style=underline] .nsc-r.nsc-gray{border-style:dotted}
+.${LAYER}[data-style=underline] .nsc-r.nsc-red{border-bottom-width:1px;border-style:dashed;opacity:.5}
+.${LAYER}[data-style=underline][data-rot="90"] .nsc-r.nsc-red{border-bottom-width:0;border-left-width:1px}
+.${LAYER}[data-style=underline][data-rot="180"] .nsc-r.nsc-red{border-bottom-width:0;border-top-width:1px}
+.${LAYER}[data-style=underline][data-rot="270"] .nsc-r.nsc-red{border-bottom-width:0;border-right-width:1px}
+.${LAYER}[data-style=highlight] .nsc-r.nsc-red{opacity:.55}
+.${LAYER} .nsc-r.nsc-red.nsc-hover{opacity:1}
 .${LAYER}[data-style=highlight] .nsc-r{background:var(--bg);mix-blend-mode:var(--blend,multiply)}
 .${LAYER}[data-style=underline] .nsc-r.nsc-hover,.${LAYER}[data-style=icon] .nsc-r.nsc-hover{background:var(--bg)}
 .${LAYER}[data-style=highlight] .nsc-r.nsc-hover{background:var(--bg2)}

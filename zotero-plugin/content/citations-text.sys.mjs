@@ -9,7 +9,7 @@
 // fork): `{c, rect:[x1,y1,x2,y2], inlineRect, fontSize, italic, bold, rotation,
 // spaceAfter, lineBreakAfter, paragraphBreakAfter, ignorable}` in PDF user space (y up).
 
-export const ENGINE_VERSION = 6;
+export const ENGINE_VERSION = 7;
 
 // ───────────────────────────────────────────────────────────── normalization
 
@@ -293,7 +293,8 @@ export function markRunningLines(layouts) {
   const keyOf = (l) => normWords(l.text.replace(/\d+/g, " ")).slice(0, 80);
   const edges = layouts.map((lay) => {
     const byTop = [...lay.lines].sort((a, b) => b.y1 - a.y1);
-    return byTop.length > 4 ? [...byTop.slice(0, 2), ...byTop.slice(-2)] : [];
+    // A short page (the end of a chapter or a list) still has its head.
+    return byTop.length > 4 ? [...byTop.slice(0, 2), ...byTop.slice(-2)] : byTop.length > 1 ? byTop.slice(0, 1) : [];
   });
   // A note line can repeat too ("Ibid., p. 4."), but not on a quarter of the pages.
   const enough = Math.max(3, Math.ceil(layouts.length * 0.25));
@@ -307,8 +308,28 @@ export function markRunningLines(layouts) {
       set.add(i);
     }
   });
+  // Page numbers: an edge line that opens or closes with the folio ("44 Carlos Gil Andrés",
+  // "«Tengo grabado todo aquello» 45"). In an edited volume the running head changes with
+  // each chapter, but the folio keeps its distance from the page index on nearby pages
+  // (an unnumbered plate shifts it for the pages after).
+  const folioOf = (l) => {
+    // Short: a footnote opening with its number at the foot of the page is not a folio.
+    if (l.text.trim().length > 70) return null;
+    const m = /^\s*(\d{1,4})\s/u.exec(l.text) || /\s(\d{1,4})\s*$/u.exec(l.text) || /^\s*(\d{1,4})\s*$/u.exec(l.text);
+    return m ? Number(m[1]) : null;
+  };
+  const deltas = edges.map((ls, i) => new Set(ls.map(folioOf).filter((n) => n != null).map((n) => n - layouts[i].pageIndex)));
+  const nearby = (i, d) => {
+    let hits = 0;
+    for (let j = Math.max(0, i - 3); j <= Math.min(layouts.length - 1, i + 3); j++) if (j !== i && deltas[j].has(d)) hits++;
+    return hits >= 2;
+  };
   edges.forEach((ls, i) => {
-    for (const l of ls) if ((pagesByKey.get(keyOf(l))?.size || 0) >= enough) { layouts[i].furniture.add(l); layouts[i].noteLines.delete(l); }
+    for (const l of ls) {
+      const n = folioOf(l);
+      const isFolio = n != null && nearby(i, n - layouts[i].pageIndex);
+      if (isFolio || (pagesByKey.get(keyOf(l))?.size || 0) >= enough) { layouts[i].furniture.add(l); layouts[i].noteLines.delete(l); }
+    }
   });
 }
 
@@ -407,8 +428,11 @@ const AUTHOR_START = new RegExp([
 export function authorStart(text) { return AUTHOR_START.test(String(text ?? "").trim()); }
 
 // "12." or "12)" opens an entry, but not "10.1590/…" (a DOI wrapped onto its own line) nor
-// "2004." (a year at the start of a continuation line).
-const NUMBERED = /^\s*(?:\[(\d{1,4})\]|\((\d{1,4})\)|(\d{1,3})[.)](?![\d/]))\s*(?=\S)/u;
+// "2004." (a year at the start of a continuation line), nor "(2009)." (the year that opens
+// an author-date entry by the same author, whose dash is often drawn, not written).
+const NUMBERED = /^\s*(?:\[(\d{1,4})\]|\((\d{1,3})\)|(\d{1,3})[.)](?![\d/]))\s*(?=\S)/u;
+// "(2009). Title…" or "2009. Title…": an entry by the same authors as the one before.
+export const YEAR_FIRST = /^\s*\(?(?:1[5-9]\d\d|20[0-4]\d)[a-z]?\)?\s*[.,:]\s/u;
 
 /** Splits the lines of a bibliography or notes section into entries. */
 export function splitEntries(lines, { notes = false } = {}) {
@@ -435,12 +459,21 @@ export function splitEntries(lines, { notes = false } = {}) {
     const k = colKey(l);
     lefts.set(k, Math.min(lefts.get(k) ?? Infinity, l.x0));
   }
-  const hanging = new Map();
+  // Indented lines per column: a hanging indent when there are several. Scanned pages
+  // (OCR) put the left edge a few points either way, so "at the left edge" is anything
+  // nearer to it than to the indent.
+  const indents = new Map();
   for (const l of lines) {
-    const k = colKey(l);
-    if (l.x0 > lefts.get(k) + 3 && l.x0 < lefts.get(k) + 40) hanging.set(k, (hanging.get(k) || 0) + 1);
+    const k = colKey(l), d = l.x0 - lefts.get(k);
+    if (d > 7 && d < 40) { let a = indents.get(k); if (!a) indents.set(k, (a = [])); a.push(d); }
   }
-  for (const [k, n] of hanging) if (n < 2) hanging.delete(k);
+  const hanging = new Map(), slack = new Map();
+  for (const [k, ds] of indents) {
+    if (ds.length < 2) continue;
+    hanging.set(k, ds.length);
+    const sorted = [...ds].sort((a, b) => a - b);
+    slack.set(k, Math.min(7, sorted[Math.floor(sorted.length / 2)] / 2));
+  }
   let lastIndex = 0;
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i], prev = lines[i - 1];
@@ -456,13 +489,15 @@ export function splitEntries(lines, { notes = false } = {}) {
       start = true;
     } else {
       const left = lefts.get(colKey(l));
-      const atLeft = l.x0 <= left + 1.5;
+      const atLeft = l.x0 <= left + (slack.get(colKey(l)) ?? 3);
       const prevEnds = /[.)\]]\s*$|\d\s*$|\/\S*$/.test(prev.text.trim());
       // Hanging indent (the usual layout): every entry starts at the left edge and its
       // other lines are indented, so the edge alone decides.
       // A "same author" dash may sit indented like the continuation lines.
-      if (hanging.get(colKey(l))) start = atLeft || (/^[—―]/.test(l.text.trim()) && prevEnds);
-      else start = prev.paraEnd || (atLeft && authorStart(l.text) && prevEnds);
+      // So may an entry that opens with its year ("(2009). Title…"), its dash drawn as a rule.
+      const sameAuthor = (/^[—―]/.test(l.text.trim()) || YEAR_FIRST.test(l.text)) && prevEnds;
+      if (hanging.get(colKey(l))) start = atLeft || sameAuthor;
+      else start = prev.paraEnd || (atLeft && authorStart(l.text) && prevEnds) || sameAuthor;
     }
     if (start || !cur) {
       cur = { lines: [l], index };
@@ -538,7 +573,9 @@ export function parseReference(text, stream = null, base = 0) {
   const url = /https?:\/\/[^\s<>"]+/.exec(raw);
   if (url) ref.url = url[0].replace(/[.,;)]+$/, "");
   // Year: in brackets after the authors first (APA, Harvard), else the first plausible year.
-  const yp = /\((1[5-9]\d\d|20[0-4]\d)([a-z])?(?:[,;][^)]*)?\)/u.exec(raw) || /(?:^|[.,]\s)(1[5-9]\d\d|20[0-4]\d)([a-z])?[.,](?:\s|$)/u.exec(raw);
+  // Footnotes put it with the imprint: "(Granada: Editorial de la Universidad, 2013)".
+  const apa = /\((1[5-9]\d\d|20[0-4]\d)([a-z])?(?:[,;][^)]*)?\)/u.exec(raw);
+  const yp = apa || /\([^()]{3,160}?[:,]\s*(1[5-9]\d\d|20[0-4]\d)([a-z])?\)/u.exec(raw) || /(?:^|[.,]\s)(1[5-9]\d\d|20[0-4]\d)([a-z])?[.,](?:\s|$)/u.exec(raw);
   let yAny = yp || YEAR_RE.exec(raw);
   // A year inside the quoted title ("… (1939-1959)») is not the year of publication when
   // another one follows the title.
@@ -555,7 +592,7 @@ export function parseReference(text, stream = null, base = 0) {
   const italics = stream ? italicRuns(stream, base, base + raw.length).map((r) => ({ ...r, from: r.from - base, to: r.to - base })) : [];
   const titleAt = Math.min(quoted ? quoted.index : Infinity, italics.length ? italics[0].from : Infinity);
   const yearEarly = ref.yearAt != null && ref.yearAt < titleAt
-    && ((yp && yp[0].startsWith("(") && ref.yearAt < 160) || ref.yearAt < raw.length * 0.35);
+    && ((apa && yp === apa && ref.yearAt < 160) || ref.yearAt < raw.length * 0.35);
   const capsName = /^((?:[\p{Lu}][\p{Lu}\p{M}'’-]+\s?){1,3},\s(?:[\p{Lu}][\p{L}\p{M}.'’-]*\s?){1,3})[,:]\s/u.exec(raw);
   const vancouver = /^((?:(?:van|von|de|da|del|di|le|la)\s)?[\p{Lu}][\p{L}\p{M}'’-]+(?:\s[\p{Lu}][\p{L}\p{M}'’-]+)?\s[\p{Lu}]{1,3}(?:,\s(?:(?:van|von|de|da|del|di|le|la)\s)?[\p{Lu}][\p{L}\p{M}'’-]+(?:\s[\p{Lu}][\p{L}\p{M}'’-]+)?\s[\p{Lu}]{1,3})*(?:,?\set\sal)?)\.\s/u.exec(raw);
   // "Surname, Given. Title…" (Chicago bibliography without italics to tell the title).

@@ -366,6 +366,71 @@ test('document: a footnote line that opens with a number goes on the note before
   assert.equal(r.marks.filter((m) => m.kind === 'ibid').length, 1);
 });
 
+test('document: a scanned book — same-author entries by year, OCR left edge, chapter folios', () => {
+  // An edited volume: each chapter has its own running head, so only the folio repeats
+  // (and an unnumbered plate shifts it by one). The scan puts each entry's left edge a few
+  // points either way; entries by the author before open with their year.
+  const head = (pageIndex) => {
+    const folio = pageIndex + (pageIndex >= 4 ? 6 : 5);
+    return pageIndex % 2 ? { text: 'El páramo de Franco ' + folio, x: 92, y: 774, size: 12 } : { text: folio + ' Claudio Ruiz Lagos', x: 95, y: 774, size: 12 };
+  };
+  const pages = [];
+  for (let i = 0; i < 6; i++) pages.push(synthPage(i, [head(i), ...bodyText(30, 740)]));
+  pages.push(synthPage(6, [head(6),
+    { text: 'Bibliografía', x: 96, y: 724, size: 15 },
+    { text: 'ARBAIZA VILALLONGA, Mercedes (2003), «A propósito de la familia moderna en el', x: 93, y: 691 },
+    { text: 'País Vasco», Historia Contemporánea, 12, pp. 65-98.', x: 120, y: 675 },
+    { text: 'CENARRO LAGUNAS, Ángela (2009), Los niños del Auxilio Social, Madrid, Espasa', x: 92, y: 659 },
+    { text: 'Calpe.', x: 120, y: 643 },
+    { text: 'DE DIos FERNÁNDEZ, Eider (2018), Sirvienta, empleada, trabajadora de hogar.', x: 95, y: 627 },
+    { text: 'Género, clase e identidad en el franquismo, Málaga, Universidad de Málaga.', x: 121, y: 611 },
+    { text: '(2019). La reeducación de las clases populares a través del servicio doméstico.', x: 121, y: 595 },
+    { text: 'Granada, Universidad de Granada.', x: 121, y: 579 },
+  ]));
+  pages.push(synthPage(7, [head(7),
+    { text: 'GARCÍADELGADO, José Luis (1986), «Estancamiento industrial e intervencionismo', x: 91, y: 725 },
+    { text: 'económico durante el primer franquismo», Papeles de Economía, 3, pp. 10-20.', x: 122, y: 709 },
+  ]));
+  const r = D.analyzeDocument(pages);
+  const bib = r.refs.filter((x) => x.origin === 'bib');
+  assert.deepEqual(bib.map((x) => x.parsed.authors[0]), ['arbaiza', 'cenarro', 'dios', 'dios', 'garciadelgado'],
+    'five entries: each at the left edge, give or take the scan, and "(2019)." by the author before');
+  assert.equal(bib[3].parsed.year, 2019);
+  assert.ok(bib.every((x) => !/Claudio Ruiz Lagos|El páramo/.test(x.text)), 'folio lines stay out of the entries');
+  const index = new M.LibraryIndex();
+  index.put(M.makeRecord({ id: 1, libraryID: 1, key: 'A', title: 'Sirvienta, empleada, trabajadora de hogar', creators: [P('de Dios Fernández', 'Eider')], date: '2018', itemType: 'book' }));
+  index.put(M.makeRecord({ id: 2, libraryID: 1, key: 'B', title: 'Estancamiento industrial e intervencionismo económico durante el primer franquismo', creators: [P('García Delgado', 'José Luis')], date: '1986', itemType: 'bookSection' }));
+  index.put(M.makeRecord({ id: 3, libraryID: 1, key: 'C', title: 'Historia de la empresa', creators: [P('García', 'Ana')], date: '1990', itemType: 'book' }));
+  index.put(M.makeRecord({ id: 4, libraryID: 1, key: 'D', title: 'Cuentas del Estado', creators: [P('Delgado', 'Luis')], date: '1991', itemType: 'book' }));
+  const sirvienta = M.matchReference(index, bib[2].parsed);
+  assert.equal(sirvienta.level, M.LEVEL.CONFIRMED, 'the title before a subtitle the parse took for the title');
+  assert.equal(sirvienta.record.id, 1);
+  const glued = M.matchReference(index, bib[4].parsed);
+  assert.equal(glued.level, M.LEVEL.CONFIRMED, 'surnames glued by the OCR');
+  assert.equal(glued.record.id, 2);
+});
+
+test('matching: footnote imprints, other editions and short titles', () => {
+  const index = new M.LibraryIndex();
+  const put = (id, f) => index.put(M.makeRecord({ id, libraryID: 1, key: 'K' + id, ...f }));
+  put(1, { title: 'Franquismo a ras de suelo: zonas grises, apoyos sociales y actitudes durante la dictadura (1936-1976)', creators: [P('Hernández Burgos', 'Claudio')], date: '2013', itemType: 'book' });
+  put(2, { title: 'La invención de la tradición', creators: [P('Hobsbawm', 'Eric'), P('Ranger', 'Terence')], date: '2012', itemType: 'book' });
+  put(3, { title: 'La hambruna española: victoria y muerte en la posguerra', shortTitle: 'La hambruna española', creators: [P('Arco Blanco', 'Miguel Ángel del')], date: '2025', itemType: 'book' });
+  put(4, { title: 'La sección femenina y el discurso de la diferencia', creators: [P('Rodríguez López', 'Sofía')], date: '2010', itemType: 'book' });
+  const note = T.parseReference('Hernández Burgos, Claudio, Franquismo a ras de suelo. Zonas grises, apoyos sociales y actitudes durante la dictadura, 1936-1976 (Granada: Editorial de la Universidad de Granada, 2013), pp. 308 y 399.');
+  assert.equal(note.year, 2013, 'the year with the imprint, not one in the title');
+  assert.deepEqual(note.authors.slice(0, 2), ['hernandez', 'burgos']);
+  assert.equal(M.matchReference(index, note).record.id, 1);
+  const edition = M.matchReference(index, T.parseReference('Hobsbawm, Eric y Ranger, Terence (Eds.), La invención de la tradición (Barcelona: Crítica, 2002), pp. 7-21'));
+  assert.equal(edition.level, M.LEVEL.CONFIRMED, 'another edition of the same work');
+  assert.equal(edition.record.id, 2);
+  const short = M.matchReference(index, T.parseReference('Miguel Ángel del Arco Blanco: La hambruna española, Barcelona, Crítica, 2025.'));
+  assert.equal(short.level, M.LEVEL.CONFIRMED);
+  assert.equal(short.record.id, 3);
+  // "López" alone is Rodríguez López's second surname, not her: no candidate.
+  assert.equal(M.matchReference(index, T.parseReference('LÓPEZ PINA, Antonio (ed.) (2010), La Generación del 56, Madrid, Marcial Pons.')).level, M.LEVEL.NONE);
+});
+
 test('drawing: rects in percent of the page at every rotation', () => {
   const vb = [0, 0, 600, 800];
   const rect = [60, 700, 180, 720]; // near the top-left of an upright page
