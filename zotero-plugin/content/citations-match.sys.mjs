@@ -24,12 +24,17 @@ export function makeRecord(fields) {
   const creators = (fields.creators || []).filter((c) => !c.creatorType || CREATOR_ROLES.has(c.creatorType));
   const surnames = [];
   const authorKeys = new Set();
+  let firstKeys = null;
   for (const c of creators) {
     const last = c.lastName || (c.name ? String(c.name).trim().split(/\s+/).pop() : "");
     const key = surnameKey(last);
     if (!key) continue;
     surnames.push(key);
-    for (const k of surnameKeys(c.lastName || c.name)) authorKeys.add(k);
+    const keys = surnameKeys(c.lastName || c.name);
+    // The first author as cited: "García Delgado" is García, or both glued together; the
+    // second surname alone ("Delgado") is another author.
+    if (!firstKeys) firstKeys = [key, ...keys.filter((k) => k.length > key.length && k.startsWith(key))];
+    for (const k of keys) authorKeys.add(k);
     if (c.name && !c.lastName) {
       // Single-field names: institutions ("World Health Organization") are cited whole.
       authorKeys.add(normWords(c.name).replace(/\s+/g, ""));
@@ -48,7 +53,7 @@ export function makeRecord(fields) {
   return {
     id: fields.id, libraryID: fields.libraryID, key: fields.key, itemType: fields.itemType || "",
     title, titleN, mainN, shortN, tokens: titleTokens(title),
-    surnames, firstSurname: surnames[0] || "", authorKeys: [...authorKeys],
+    surnames, firstSurname: surnames[0] || "", firstKeys: [...new Set(firstKeys || [])], authorKeys: [...authorKeys],
     creatorCount: creators.length,
     year: yearOf(fields.date || fields.year), origYear,
     dois: [...dois], isbns: [...isbns],
@@ -154,7 +159,10 @@ export function evidence(ref, rec, hay = wordHay(ref.raw)) {
   } else if (rec.shortN && sig(rec.shortN) >= 2 && containsWords(hay, rec.shortN)) { e.title = "short"; }
   // A short library title inside a longer, different parsed title ("Social theory" in
   // "Social theory and the city") is not the same title.
-  if ((e.title === "full" || e.title === "main") && ref.title && sig(ref.title) >= 2) {
+  // Unless the library title comes first in the reference: then the parse took a subtitle
+  // ("Sirvienta, empleada, trabajadora de hogar. Género, clase…") for the title.
+  const before = (needle) => { const a = hay.indexOf(" " + needle + " "), b = ref.title ? hay.indexOf(" " + normWords(ref.title).split(" ").slice(0, 4).join(" ") + " ") : -1; return a >= 0 && b > a; };
+  if ((e.title === "full" || e.title === "main") && ref.title && sig(ref.title) >= 2 && !before(e.title === "full" ? rec.titleN : rec.mainN)) {
     const sim = Math.max(titleSimilarity(ref.title, rec.title), titleSimilarity(mainTitle(ref.title), rec.mainN));
     if (sim < 0.75) { e.title = "partial"; e.titleSim = sim; e.why = e.why.filter((w) => w !== "title"); }
   }
@@ -162,7 +170,8 @@ export function evidence(ref, rec, hay = wordHay(ref.raw)) {
   e.refTitleWords = ref.title ? sig(ref.title) : 0;
   // Authors: the record's first author among the reference's names, or any author.
   const names = new Set(ref.authors || []);
-  if (rec.firstSurname && (names.has(rec.firstSurname) || rec.authorKeys.some((k) => names.has(k) && surnameKey(k) === rec.firstSurname))) { e.author = "first"; e.why.push("author"); }
+  const firstKeys = rec.firstKeys || [rec.firstSurname];
+  if (rec.firstSurname && (firstKeys.some((k) => names.has(k)) || rec.authorKeys.some((k) => names.has(k) && surnameKey(k) === rec.firstSurname))) { e.author = "first"; e.why.push("author"); }
   else if (rec.authorKeys.some((k) => names.has(k))) { e.author = "other"; e.why.push("author"); }
   else if (!rec.surnames.length) e.author = "none";
   // Year: equal, equal to the original date, or different (another edition or a reprint).
@@ -184,6 +193,13 @@ export function judge(e) {
   if (e.doi || e.isbn) return LEVEL.CONFIRMED;
   const strongTitle = e.title === "full" || e.title === "main" || e.title === "close";
   if (strongTitle && (e.author === "first" || e.author === "other") && e.year !== "differs" && !conflict) return LEVEL.CONFIRMED;
+  // The whole title and the first author: the same work in another edition or translation
+  // ("La invención de la tradición", 2002 and 2012) is still the work the reader has.
+  if ((e.title === "full" || e.title === "close") && e.author === "first" && !conflict) return LEVEL.CONFIRMED;
+  // Same author and year, and most of the title (a subtitle cut, an OCR slip).
+  if (e.title === "partial" && e.titleSim >= 0.6 && e.author === "first" && e.year === "same" && !conflict) return LEVEL.CONFIRMED;
+  // A footnote's short title ("La hambruna española") with the first author and the year.
+  if (e.title === "short" && e.author === "first" && e.year === "same" && !conflict) return LEVEL.CONFIRMED;
   // No creators in the library (reports, anonymous works): a long title and the year.
   if (e.title === "full" && e.author === "none" && e.titleWords >= 4 && e.year === "same" && !conflict) return LEVEL.CONFIRMED;
   if (e.author === "first" && e.year === "same" && e.container && (e.volume || e.pages) && !conflict) return LEVEL.CONFIRMED;
@@ -219,9 +235,17 @@ function candidatesFor(index, ref) {
     for (const r of index.byTitle.get(normWords(ref.title)) || []) set.add(r);
     for (const r of index.byTitle.get(normWords(mainTitle(ref.title))) || []) set.add(r);
   }
-  if (set.size < 400 && (!ref.authors || !ref.authors.length) && ref.title) {
-    const tokens = titleTokens(ref.title).filter((t) => t.length > 3).sort((a, b) => b.length - a.length).slice(0, 2);
-    for (const t of tokens) for (const r of index.byToken.get(t) || []) set.add(r);
+  if (set.size < 400 && ref.title) {
+    // Rare title words find the work when no surname does: none parsed, or misread (OCR
+    // glues and garbles capitals). With surnames, only rare words, so the set stays small.
+    const noAuthors = !ref.authors || !ref.authors.length;
+    const size = (t) => (index.byToken.get(t) || []).length;
+    const tokens = titleTokens(ref.title).filter((t) => t.length > 3 && size(t))
+      .sort((a, b) => (noAuthors ? b.length - a.length : size(a) - size(b))).slice(0, noAuthors ? 2 : 3);
+    for (const t of tokens) {
+      const list = index.byToken.get(t) || [];
+      if (noAuthors || list.length <= 60) for (const r of list) set.add(r);
+    }
   }
   return set;
 }
@@ -231,7 +255,27 @@ function candidatesFor(index, ref) {
  * {level, record?, candidates: [{record, level, evidence}], duplicates: [records]}.
  * `prefer` is a record id the reader confirmed for this reference before.
  */
+/**
+ * Surnames glued by the text layer ("GARCÍADELGADO", "BARCIELALóPEZ" in scanned books):
+ * a name the library does not know, made of two names it does, counts as both.
+ */
+export function unglueNames(index, names) {
+  const out = [...(names || [])];
+  for (const n of names || []) {
+    if (n.length < 8 || index.bySurname.has(n)) continue;
+    for (let i = 3; i <= n.length - 3; i++) {
+      const a = n.slice(0, i), b = n.slice(i);
+      if (index.bySurname.has(a) && index.bySurname.has(b)) { out.push(a, b); break; }
+    }
+  }
+  return out;
+}
+
 export function matchReference(index, ref) {
+  if (ref.authors?.length) {
+    const authors = unglueNames(index, ref.authors);
+    if (authors.length !== ref.authors.length) ref = { ...ref, authors };
+  }
   const hay = wordHay(ref.raw);
   const scored = [];
   for (const rec of candidatesFor(index, ref)) {

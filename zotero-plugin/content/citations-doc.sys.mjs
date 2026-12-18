@@ -7,7 +7,7 @@
 // the result is cached per file and the library state is applied on top of it later.
 
 import {
-  ENGINE_VERSION, layoutPage, markRunningLines, joinLines, spansOf, sectionHeading, splitEntries, noteStart,
+  ENGINE_VERSION, layoutPage, markRunningLines, joinLines, spansOf, sectionHeading, splitEntries, noteStart, YEAR_FIRST,
   parseReference, referenceStrength, findCitations, findIdentifiers, classifyNote, noteSegments,
   citedPages, shortForm, isSuperscript, titleTokens, normWords, yearOf,
 } from "./citations-text.sys.mjs";
@@ -133,11 +133,13 @@ export function analyzeDocument(pages, { detect = {} } = {}) {
     if (sec.kind === "bib" && want.bibliography) {
       const entries = splitEntries(sec.lines).map((entry) => ({ entry, parsed: parseReference(entry.text, entry.stream, entry.offset + (entry.stream.text.length - entry.stream.text.trimStart().length)) }));
       // What runs on after the last real reference is back matter (author notes, statements).
-      while (entries.length > 1 && referenceStrength(entries[entries.length - 1].parsed) === "weak") entries.pop();
+      // An entry by the authors of the one before ("——." or "(2019).") gets them below.
+      const inherits = (e) => /^[—―–_-]/.test(e.entry.text) || YEAR_FIRST.test(e.entry.text);
+      while (entries.length > 1 && referenceStrength(entries[entries.length - 1].parsed) === "weak" && !inherits(entries[entries.length - 1])) entries.pop();
       let prevAuthors = null;
       for (const { entry, parsed } of entries) {
-        // "——." or "—Title": the authors of the entry before.
-        if (/^[—―–_-]/.test(entry.text) && prevAuthors && prevAuthors.authors.length) {
+        // "——." or "—Title", or an entry that opens with its year: the authors of the entry before.
+        if ((/^[—―–_-]/.test(entry.text) || (YEAR_FIRST.test(entry.text) && !parsed.authors.length)) && prevAuthors && prevAuthors.authors.length) {
           parsed.authors = [...prevAuthors.authors];
           parsed.authorText = prevAuthors.authorText;
           parsed.etAl = prevAuthors.etAl;
