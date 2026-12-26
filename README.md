@@ -21,9 +21,9 @@ It works on its own: bring your own API key or a model on your computer, and you
 
 ## Install
 
-| | Platform | Latest installer | Total downloads | Latest version downloads |
-| :---: | --- | --- | ---: | ---: |
-| <img alt="Zotero" src="docs/badges/platform-zotero.png" width="36" height="28" align="absmiddle"> | Zotero 9, 10 and 11 | [Download XPI](https://github.com/jorgepb96/nodus-for-zotero/releases/latest/download/nodus-zotero.xpi) | <img alt="Total downloads of Nodus for Zotero" src="https://raw.githubusercontent.com/jorgepb96/nodus-for-zotero/download-stats/badges/total.svg"> | <img alt="Downloads of Nodus for Zotero in the latest version" src="https://raw.githubusercontent.com/jorgepb96/nodus-for-zotero/download-stats/badges/total-latest.svg"> |
+| Platform | Latest installer | Total downloads | Latest version downloads |
+| --- | --- | ---: | ---: |
+| <img alt="" src="https://cdn.jsdelivr.net/gh/jorgepb96/nodus@b99d23dcb612043f516b2b8fd9c8bfac4ac3b3d9/docs/badges/platform-zotero.png" width="36" height="28" align="absmiddle">&nbsp; Zotero 9, 10 and 11 | [Download XPI](https://github.com/jorgepb96/nodus-for-zotero/releases/latest/download/nodus-zotero.xpi) | <img alt="Total downloads of Nodus for Zotero" src="https://raw.githubusercontent.com/jorgepb96/nodus-for-zotero/download-stats/badges/total.svg"> | <img alt="Downloads of Nodus for Zotero in the latest version" src="https://raw.githubusercontent.com/jorgepb96/nodus-for-zotero/download-stats/badges/total-latest.svg"> |
 
 1. Download [`nodus-zotero.xpi`](https://github.com/jorgepb96/nodus-for-zotero/releases/latest/download/nodus-zotero.xpi).
 2. In Zotero 9, 10 or 11, open **Tools › Plugins**.
